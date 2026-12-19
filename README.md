@@ -1,4 +1,4 @@
-# Finite-Horizon Invariance Loss in Cyclic Discrete Designs over Binary Finite Fields
+# Finite-Horizon Invariance Loss in Cyclic Combinatorial Designs over Binary Finite Fields
 
 Verification code for the paper by **Joonas Pääkkönen** (Dalarna University).
 
@@ -91,7 +91,7 @@ All arithmetic is exact (`fractions.Fraction`) except where Gauss sums or floati
 
     @misc{paakkonen2027finitehorizon,
       author = {P{\"a}{\"a}kk{\"o}nen, Joonas},
-      title  = {Finite-Horizon Invariance Loss in Cyclic Discrete Designs over Binary Finite Fields},
+      title  = {Finite-Horizon Invariance Loss in Cyclic Combinatorial Designs over Binary Finite Fields},
       year   = {2027},
       note   = {arXiv preprint, January 2027}
     }
