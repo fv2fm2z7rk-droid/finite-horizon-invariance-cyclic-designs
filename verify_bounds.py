@@ -19,20 +19,23 @@ Verifies:
      - Closed-form sum identity (1/2) sum B_j <= (k/4) 2^{k/2} for k = 4..30.
      - Verification of Theorem 2's exact and closed-form Fourier upper bounds
        against exhaustive contiguous D_max(k, r) for k = 4, 6, 8 (all r).
-  5. Theorem 3 & Corollary 1:
+  5. Theorem 3 & Corollary 1 (generalized to arbitrary r-element subsets Z):
      - Exact top-fiber spectrum |hat{g_{k-1}}(m)| = 2^{k/2 - 1} (k = 2..6) and
-       exact variance E[(C_{k-1} - r q(k-1))^2] = ((M+1)/(4 M^2)) r (M-r)
-       for all r at k = 4, 6, 8.
-     - Parseval upper bound on D_min and D_bar, and Parseval lower bound on
-       D_max, verified across all r for k = 4, 6, 8.
+       exact variance E[(C_{k-1, delta Z} - r q(k-1))^2] = ((M+1)/(4 M^2)) r (M-r)
+       for all contiguous orbits (k = 4, 6, 8, all r) AND arbitrary non-contiguous
+       subsets Z (worst-case S**, strided subsets, and seeded random subsets).
+     - Parseval upper bound on D_min(Z) and D_bar(Z), and universal minimax
+       lower bound on D_max(Z), verified for contiguous and non-contiguous Z.
   6. Table 1 (k = 4), Table 2 (primitivity of all 7 defining polynomials for
-     k = 6..19 and exact midpoint checks for k = 6, 8, 10, 13), and Section 7/8
-     examples (periodic r = M/3; k = 6, r = 10; k = 8 strict count 156/254;
-     k = 23, r = 10).
+     k = 6..19, exact midpoint checks for k = 6, 8, 10, 13, and k = 19 minimax
+     ratio > 360x), and Section 7/8 examples (periodic r = M/3; k = 6, r = 10
+     with minimax floor 0.1462; k = 8 strict count 156/254; k = 23, r = 10 with
+     minimax floor 0.1581).
 """
 
 import cmath
 import math
+import random
 from fractions import Fraction
 
 
@@ -435,10 +438,114 @@ def verify_tables_and_examples() -> None:
     print("[PASS] Periodic r=M/3, Table 1, k=6 & k=8 strict counts, k=23 example, and Table 2 polynomials/midpoints verified.")
 
 
+
+
+def subset_stats_float(k: int, poly_int: int, subset_indices: list[int]) -> tuple[float, float, float, float]:
+    """Return (D_min(Z), D_bar(Z), D_max(Z), Var(C_{k-1, delta Z})) over all M shifts delta."""
+    M = (1 << k) - 1
+    r = len(subset_indices)
+    assert 1 <= r < M and len(set(subset_indices)) == r
+    degs = degree_sequence(k, poly_int)
+    q = [(1 << j) / M for j in range(k)]
+    rq_top = r * q[k - 1]
+    best = float("inf")
+    worst = -1.0
+    total_tv = 0.0
+    top_sq_sum = 0.0
+    for t0 in range(M):
+        counts = [0] * k
+        for s in subset_indices:
+            counts[degs[(t0 + s) % M]] += 1
+        tv = 0.5 * sum(abs(counts[j] / r - q[j]) for j in range(k))
+        if tv < best:
+            best = tv
+        if tv > worst:
+            worst = tv
+        total_tv += tv
+        diff_top = counts[k - 1] - rq_top
+        top_sq_sum += diff_top * diff_top
+    return best, total_tv / M, worst, top_sq_sum / M
+
+
+def verify_theorem3_arbitrary_subsets() -> None:
+    rng = random.Random(20270101)
+    configs = [
+        (4, 0b10011, list(range(1, 15))),
+        (6, 0b1000011, [2, 5, 10, 21, 31, 45, 55]),
+        (8, 0b100011101, [3, 10, 32, 85, 127, 200]),
+    ]
+    tested_subsets = 0
+    for k, poly, r_list in configs:
+        M = (1 << k) - 1
+        degs = degree_sequence(k, poly)
+        fibers: list[list[int]] = [[] for _ in range(k)]
+        for idx, d in enumerate(degs):
+            fibers[d].append(idx)
+
+        for r in r_list:
+            pub_exact, pub_closed, dmax_lb = thm3_bounds(k, r)
+            expected_var_top = ((M + 1) / (4 * M * M)) * r * (M - r)
+            s_floor = cyclic_shift_sum(k, r) / (r * M)
+
+            # 1. Worst-case subset Z = S** (union of fibers indexed by binary expansion of r)
+            s_star_star = [idx for j in range(k) if (r >> j) & 1 for idx in fibers[j]]
+            assert len(s_star_star) == r
+            dmin_w, dbar_w, dmax_w, var_w = subset_stats_float(k, poly, s_star_star)
+            assert abs(dmax_w - (1.0 - r / M)) < 1e-12
+            assert abs(var_w - expected_var_top) < 1e-9
+            assert s_floor - 1e-12 <= dmin_w <= dbar_w + 1e-12 <= pub_exact + 1e-12 <= pub_closed + 1e-12 < k / (4 * math.sqrt(r))
+            assert r * dbar_w <= (k / 8) * (2 ** (k / 2)) + 1e-12
+            assert dmax_w >= dmax_lb - 1e-12
+            tested_subsets += 1
+
+            # 2. Strided non-contiguous subsets (step coprime to M)
+            for step in (2, 4):
+                if math.gcd(step, M) == 1:
+                    z_stride = [(i * step) % M for i in range(r)]
+                    dmin, dbar, dmax, var_top = subset_stats_float(k, poly, z_stride)
+                    assert abs(var_top - expected_var_top) < 1e-9
+                    assert s_floor - 1e-12 <= dmin <= dbar + 1e-12 <= pub_exact + 1e-12 <= pub_closed + 1e-12 < k / (4 * math.sqrt(r))
+                    assert r * dbar <= (k / 8) * (2 ** (k / 2)) + 1e-12
+                    assert dmax >= dmax_lb - 1e-12
+                    tested_subsets += 1
+
+            # 3. Seeded random r-element subsets
+            for _ in range(5):
+                z_rand = rng.sample(range(M), r)
+                dmin, dbar, dmax, var_top = subset_stats_float(k, poly, z_rand)
+                assert abs(var_top - expected_var_top) < 1e-9
+                assert s_floor - 1e-12 <= dmin <= dbar + 1e-12 <= pub_exact + 1e-12 <= pub_closed + 1e-12 < k / (4 * math.sqrt(r))
+                assert r * dbar <= (k / 8) * (2 ** (k / 2)) + 1e-12
+                assert dmax >= dmax_lb - 1e-12
+                tested_subsets += 1
+
+    # Section 7 (k=19 midpoint ratio) and Section 8.3 (k=6 r=10 and k=23 r=10 minimax floors)
+    M19 = (1 << 19) - 1
+    r19 = M19 // 2
+    s19 = cyclic_shift_sum(19, r19) / (r19 * M19)
+    _, _, lb19 = thm3_bounds(19, r19)
+    assert abs(s19 - 1.91e-6) < 1e-8
+    assert abs(lb19 - 6.91e-4) < 1e-6
+    assert lb19 / s19 > 360.0
+
+    _, _, lb6_10 = thm3_bounds(6, 10)
+    assert abs(lb6_10 - (4 / 63) * math.sqrt(5.3)) < 1e-12
+    assert abs(lb6_10 - 0.1462) < 5e-5
+
+    _, _, lb23_10 = thm3_bounds(23, 10)
+    assert abs(lb23_10 - 0.1581) < 5e-5
+
+    print(
+        f"[PASS] Theorem 3 (arbitrary subsets Z): Exact top-fiber variance, Parseval upper bound, "
+        f"and minimax lower bound verified across {tested_subsets} non-contiguous subsets (incl. S**) "
+        f"plus k=19/k=6/k=23 numerical examples."
+    )
+
 if __name__ == "__main__":
     verify_theorem1_sharpness_and_uniqueness()
     verify_theorem1_inequalities()
     verify_merge_identity()
     verify_theorems2_and_3()
+    verify_theorem3_arbitrary_subsets()
     verify_tables_and_examples()
     print("\nALL VERIFICATION CHECKS PASSED.")
