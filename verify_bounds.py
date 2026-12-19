@@ -26,9 +26,9 @@ Verifies:
        subsets Z (worst-case S**, strided subsets, and seeded random subsets).
      - Parseval upper bound on D_min(Z) and D_bar(Z), and universal minimax
        lower bound on D_max(Z), verified for contiguous and non-contiguous Z.
-  6. Table 1 (k = 4), Table 2 (primitivity of all 7 defining polynomials for
+  6. Table 2 (k = 4), Table 3 (primitivity of all 7 defining polynomials for
      k = 6..19, exact midpoint checks for k = 6, 8, 10, 13, and k = 19 minimax
-     ratio > 360x), and Section 7/8 examples (periodic r = M/3; k = 6, r = 10
+     ratio > 360x), and Section 6/7 examples (periodic r = M/3; k = 6, r = 10
      with minimax floor 0.1462; k = 8 strict count 156/254; k = 23, r = 10 with
      minimax floor 0.1581).
   7. Theorem 4 & Corollary 1 (L^2-L^inf lower bound on D_bar(k, r)):
@@ -342,7 +342,7 @@ def verify_tables_and_examples() -> None:
         M = (1 << k) - 1
         assert cyclic_shift_sum(k, M // 3) == (k * M) // 6
 
-    # Table 1: k = 4, f(x) = x^4 + x + 1
+    # Table 2: k = 4, f(x) = x^4 + x + 1
     poly4 = 0b10011
     for r in range(1, 15):
         dmin, _ = extremal_contiguous_tv_exact(4, poly4, r)
@@ -382,7 +382,7 @@ def verify_tables_and_examples() -> None:
     M23 = (1 << 23) - 1
     assert Fraction(cyclic_shift_sum(23, 10), 10 * M23) == Fraction(3670014, 41943035)
 
-    # Table 2: verify primitivity of all 7 polynomials and exact midpoints for k = 6, 8, 10, 13
+    # Table 3: verify primitivity of all 7 polynomials and exact midpoints for k = 6, 8, 10, 13
     table2_polys = [
         (6,  (1 << 6) | (1 << 1) | 1),
         (8,  (1 << 8) | (1 << 4) | (1 << 3) | (1 << 2) | 1),
@@ -435,7 +435,7 @@ def verify_tables_and_examples() -> None:
         6:  (0.04762, 0.09589, 0.19352, 0.06451, 0.15771, 1.2751),
         8:  (0.00392, 0.04207, 0.12598, 0.03150, 0.08170, 1.0562),
         10: (0.00489, 0.02249, 0.07828, 0.01566, 0.04232, 0.7950),
-        13: (0.00300, 0.00717, 0.03592, 0.00553, 0.01450, 0.4600),
+        13: (0.00300, 0.00717, 0.03592, 0.00553, 0.01450, 0.4599),
     }
     for k, p in table2_polys[:4]:
         M = (1 << k) - 1
@@ -448,7 +448,7 @@ def verify_tables_and_examples() -> None:
         assert abs(pub_closed - e_pub) < 5e-5 and abs(dmax_lb - e_lb) < 5e-5
         assert abs(dmax - e_mx) < 5e-5 and abs(ub2_closed - e_ub2) < 5e-4
 
-    print("[PASS] Periodic r=M/3, Table 1, k=6 & k=8 strict counts, k=23 example, and Table 2 polynomials/midpoints verified.")
+    print("[PASS] Periodic r=M/3, Table 2, k=6 & k=8 strict counts, k=23 example, and Table 3 polynomials/midpoints verified.")
 
 
 
@@ -532,7 +532,7 @@ def verify_theorem3_arbitrary_subsets() -> None:
                 assert dmax >= dmax_lb - 1e-12
                 tested_subsets += 1
 
-    # Section 7 (k=19 midpoint ratio) and Section 8 (k=6 r=10 and k=23 r=10 minimax floors)
+    # Section 6 (k=19 midpoint ratio) and Section 7 (k=6 r=10 and k=23 r=10 minimax floors)
     M19 = (1 << 19) - 1
     r19 = M19 // 2
     s19 = cyclic_shift_sum(19, r19) / (r19 * M19)
