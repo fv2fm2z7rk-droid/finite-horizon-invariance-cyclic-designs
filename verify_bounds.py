@@ -31,6 +31,19 @@ Verifies:
      ratio > 360x), and Section 7/8 examples (periodic r = M/3; k = 6, r = 10
      with minimax floor 0.1462; k = 8 strict count 156/254; k = 23, r = 10 with
      minimax floor 0.1581).
+  7. Theorem 4 & Corollary 1 (L^2-L^inf lower bound on D_bar(k, r)):
+     - Exact top-fiber ||X_{k-1}||_inf <= 2^{k/2 - 1}((2/pi) ln(2r') + 2/3)
+       and D_bar(k, r) >= 2^{k/2}(M-r) / (2 M^2 ((2/pi) ln(2r') + 2/3)) across
+       k = 2..13 (all 1 <= r < M for k = 2..8, sampled r for k = 9..13), plus
+       Corollary 1's two-sided midpoint D_bar bracket for k = 4..13.
+  8. Theorem 5 (Universal equality on short and near-full horizons):
+     - D_min(k, r) = S(r)/(rM) for all 1 <= r <= k and M-k <= r < M across ALL
+       primitive polynomials of degree k = 2..7 (35 polynomials total), plus the
+       sharpness check at k = 6, f(x) = x^6 + x + 1, alpha = x^{17} and x^{46}
+       showing D_min(6, 6) = 1/7 > 5/42 = S(6)/(6*63).
+  9. Proposition 1 (Single-fiber discrete IVT obstruction):
+     - Every individual fiber j in {0, ..., k-1} hits its nearest-integer count
+       C_j* at some shift delta in F* for all 1 <= r < M, k = 2..7.
 """
 
 import cmath
@@ -541,6 +554,214 @@ def verify_theorem3_arbitrary_subsets() -> None:
         f"plus k=19/k=6/k=23 numerical examples."
     )
 
+def _poly_mul_mod(a: int, b: int, poly: int, k: int) -> int:
+    res = 0
+    mask = 1 << k
+    while b:
+        if b & 1:
+            res ^= a
+        b >>= 1
+        a <<= 1
+        if a & mask:
+            a ^= poly
+    return res
+
+
+def _poly_pow_mod(base: int, exp: int, poly: int, k: int) -> int:
+    res = 1
+    while exp:
+        if exp & 1:
+            res = _poly_mul_mod(res, base, poly, k)
+        base = _poly_mul_mod(base, base, poly, k)
+        exp >>= 1
+    return res
+
+
+def _prime_factors(n: int) -> set[int]:
+    fs: set[int] = set()
+    d = 2
+    while d * d <= n:
+        while n % d == 0:
+            fs.add(d)
+            n //= d
+        d += 1
+    if n > 1:
+        fs.add(n)
+    return fs
+
+
+def _is_primitive_poly(k: int, poly: int) -> bool:
+    M = (1 << k) - 1
+    if _poly_pow_mod(2, M, poly, k) != 1:
+        return False
+    for q in _prime_factors(M):
+        if _poly_pow_mod(2, M // q, poly, k) == 1:
+            return False
+    return True
+
+
+def _all_primitive_polys(k: int) -> list[int]:
+    return [(1 << k) | mask for mask in range(1, 1 << k, 2) if _is_primitive_poly(k, (1 << k) | mask)]
+
+
+def _degree_sequence_step(k: int, poly: int, step: int = 1) -> list[int]:
+    M = (1 << k) - 1
+    alpha = _poly_pow_mod(2, step, poly, k)
+    degs = [0] * M
+    x = 1
+    for t in range(M):
+        degs[t] = x.bit_length() - 1
+        x = _poly_mul_mod(x, alpha, poly, k)
+    return degs
+
+
+def verify_theorem4_dbar_lb() -> None:
+    polys = {
+        2: 0b111,
+        3: 0b1011,
+        4: 0b10011,
+        5: 0b100101,
+        6: 0b1000011,
+        7: 0b10000011,
+        8: 0b100011101,
+        9: 0b1000010001,
+        10: 0b10000001001,
+        11: 0b100000000101,
+        12: (1 << 12) | (1 << 6) | (1 << 4) | (1 << 1) | 1,
+        13: (1 << 13) | (1 << 4) | (1 << 3) | (1 << 1) | 1,
+    }
+    total_pairs = 0
+    for k, poly in polys.items():
+        assert _is_primitive_poly(k, poly)
+        M = (1 << k) - 1
+        degs = _degree_sequence_step(k, poly, step=1)
+        d2 = degs + degs
+        pref = [[0] * (2 * M + 1) for _ in range(k)]
+        for j in range(k):
+            s = 0
+            pj = pref[j]
+            for i, d in enumerate(d2):
+                if d == j:
+                    s += 1
+                pj[i + 1] = s
+        q = [(1 << j) / M for j in range(k)]
+        if k <= 8:
+            rs = list(range(1, M))
+        else:
+            rs = sorted(set([1, 2, 3, k, M // 4, M // 3, M // 2, M - k, M - 2, M - 1]))
+        for r in rs:
+            rp = min(r, M - r)
+            log_term = (2.0 / math.pi) * math.log(2.0 * rp) + (2.0 / 3.0)
+            xinf_ub = (2.0 ** (k / 2.0 - 1.0)) * log_term
+            dbar_lb = (2.0 ** (k / 2.0) * (M - r)) / (2.0 * M * M * log_term)
+            tv_sum = 0.0
+            xinf = 0.0
+            for t in range(M):
+                s_abs = 0.0
+                for j in range(k):
+                    c = pref[j][t + r] - pref[j][t]
+                    diff = abs(c - r * q[j])
+                    s_abs += diff
+                    if j == k - 1 and diff > xinf:
+                        xinf = diff
+                tv_sum += s_abs / (2.0 * r)
+            dbar = tv_sum / M
+            assert xinf <= xinf_ub + 1e-12, f"||X_{{k-1}}||_inf failed at k={k}, r={r}"
+            assert dbar >= dbar_lb - 1e-12, f"Theorem 4 failed at k={k}, r={r}"
+            if k >= 4 and r == M // 2:
+                cor_lb = (2.0 ** (k / 2.0) * (1.0 - 1.0 / (M * M))) / (
+                    8.0 * ((2.0 * math.log(2.0) / math.pi) * k + (2.0 / 3.0))
+                )
+                cor_ub = (k / 8.0) * (2.0 ** (k / 2.0))
+                assert cor_lb - 1e-12 <= r * dbar <= cor_ub + 1e-12
+            total_pairs += 1
+    print(
+        f"[PASS] Theorem 4 & Corollary 1 (L^2-L^inf D_bar lower bound): "
+        f"Verified ||X_{{k-1}}||_inf and D_bar(k, r) across k=2..13 ({total_pairs} (k,r) pairs) "
+        f"plus two-sided midpoint D_bar bracket for k=4..13."
+    )
+
+
+def verify_theorem5_short_equality() -> None:
+    total_polys = 0
+    total_checks = 0
+    for k in range(2, 8):
+        M = (1 << k) - 1
+        polys = _all_primitive_polys(k)
+        total_polys += len(polys)
+        q = [(1 << j) / M for j in range(k)]
+        rs = sorted(set(list(range(1, min(k + 1, M))) + list(range(max(1, M - k), M))))
+        for poly in polys:
+            degs = _degree_sequence_step(k, poly, step=1)
+            d2 = degs + degs
+            pref = [[0] * (2 * M + 1) for _ in range(k)]
+            for j in range(k):
+                s = 0
+                pj = pref[j]
+                for i, d in enumerate(d2):
+                    if d == j:
+                        s += 1
+                    pj[i + 1] = s
+            for r in rs:
+                dmin = min(
+                    sum(abs((pref[j][t + r] - pref[j][t]) - r * q[j]) for j in range(k)) / (2.0 * r)
+                    for t in range(M)
+                )
+                floor = cyclic_shift_sum(k, r) / (r * M)
+                assert abs(dmin - floor) < 1e-12, f"Theorem 5 failed at k={k}, poly={bin(poly)}, r={r}"
+                total_checks += 1
+
+    # Sharpness check: k=6, f(x)=x^6+x+1, alpha=x^17 and x^46 at r=6
+    for step in (17, 46):
+        k, M, r = 6, 63, 6
+        assert math.gcd(step, M) == 1
+        degs = _degree_sequence_step(k, 0b1000011, step=step)
+        d2 = degs + degs
+        q = [Fraction(1 << j, M) for j in range(k)]
+        dmin_exact = min(
+            sum(abs(Fraction(d2[t : t + r].count(j), r) - q[j]) for j in range(k)) / 2
+            for t in range(M)
+        )
+        floor_exact = Fraction(cyclic_shift_sum(k, r), r * M)
+        assert floor_exact == Fraction(5, 42)
+        assert dmin_exact == Fraction(1, 7)
+        assert dmin_exact > floor_exact
+
+    print(
+        f"[PASS] Theorem 5 (Short & near-full horizon equality): "
+        f"Verified D_min(k, r) = S(r)/(rM) across all {total_polys} primitive polynomials "
+        f"for k=2..7 ({total_checks} checks), plus sharpness at k=6, alpha=x^17, x^46 (1/7 > 5/42)."
+    )
+
+
+def verify_proposition1_single_fiber_ivt() -> None:
+    polys = {2: 0b111, 3: 0b1011, 4: 0b10011, 5: 0b100101, 6: 0b1000011, 7: 0b10000011}
+    total_checks = 0
+    for k, poly in polys.items():
+        M = (1 << k) - 1
+        degs = _degree_sequence_step(k, poly, step=1)
+        d2 = degs + degs
+        pref = [[0] * (2 * M + 1) for _ in range(k)]
+        for j in range(k):
+            s = 0
+            pj = pref[j]
+            for i, d in enumerate(d2):
+                if d == j:
+                    s += 1
+                pj[i + 1] = s
+        for r in range(1, M):
+            for j in range(k):
+                c_star = ((r << j) + (M // 2)) // M
+                assert abs(c_star - (r * (1 << j) / M)) < 0.5
+                assert any((pref[j][t + r] - pref[j][t]) == c_star for t in range(M))
+                total_checks += 1
+    print(
+        f"[PASS] Proposition 1 (Single-fiber discrete IVT obstruction): "
+        f"Verified C_{{j,delta,r}} = C_j* attained for every fiber and every 1 <= r < M "
+        f"across k=2..7 ({total_checks} fiber-horizon pairs)."
+    )
+
+
 if __name__ == "__main__":
     verify_theorem1_sharpness_and_uniqueness()
     verify_theorem1_inequalities()
@@ -548,4 +769,7 @@ if __name__ == "__main__":
     verify_theorems2_and_3()
     verify_theorem3_arbitrary_subsets()
     verify_tables_and_examples()
+    verify_theorem4_dbar_lb()
+    verify_theorem5_short_equality()
+    verify_proposition1_single_fiber_ivt()
     print("\nALL VERIFICATION CHECKS PASSED.")
