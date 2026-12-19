@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Standalone verification script (Python 3 standard library only) for:
-  "Finite-Horizon Invariance Loss in Cyclic Discrete Designs over Binary Finite Fields"
+  "Finite-Horizon Invariance Loss in Cyclic Combinatorial Designs over Binary Finite Fields"
   by Joonas Pääkkönen
 
 Verifies:
@@ -532,7 +532,7 @@ def verify_theorem3_arbitrary_subsets() -> None:
                 assert dmax >= dmax_lb - 1e-12
                 tested_subsets += 1
 
-    # Section 7 (k=19 midpoint ratio) and Section 8.3 (k=6 r=10 and k=23 r=10 minimax floors)
+    # Section 7 (k=19 midpoint ratio) and Section 8 (k=6 r=10 and k=23 r=10 minimax floors)
     M19 = (1 << 19) - 1
     r19 = M19 // 2
     s19 = cyclic_shift_sum(19, r19) / (r19 * M19)
