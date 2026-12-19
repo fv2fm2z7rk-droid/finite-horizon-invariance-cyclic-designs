@@ -1,22 +1,32 @@
 #!/usr/bin/env python3
 """
-Standalone verification script for:
+Standalone verification script (Python 3 standard library only) for:
   "Finite-Horizon Invariance Loss in Cyclic Discrete Designs over Binary Finite Fields"
   by Joonas Pääkkönen
 
 Verifies:
-  1. Exact sharpness of min_{|S|=r} TV(p_S, q) = S(r)/(r*M) against brute-force
-     optimization over all valid fiber-count vectors (k = 2..6, all 1 <= r < 2^k - 1).
-  2. The full lower-bound chain (2^{k-1}-1)/(rM) <= (2^w-1)(2^{k-w}-1)/(rM) <= S(r)/(rM)
-     and exact equality characterizations (c = 1 and w in {1, k-1}) for k = 2..12.
-  3. The cyclic run-merging identity S(W) - S(W') = (2^{m1}-1)(2^{l2}-1)(2^{l1}*val(D) - R(D))
-     across all eligible words for k = 4..10.
-  4. Periodic horizon example r = M/3 for even k = 2..16 (S(M/3) = (k/6)*M).
-  5. Table 1 (k = 4, f(x) = x^4 + x + 1) and Section 6 / 9.3 numerical examples
-     (k = 6, r = 10 and k = 23, r = 10).
-  6. Primitivity of all 10 defining polynomials listed in Table 2 (k = 6..23).
+  1. Theorem 1(a): Exact two-sided sharpness over arbitrary r-element subsets
+     min_{|S|=r} TV(p_S, q) = S(r)/(rM) and max_{|S|=r} TV(p_S, q) = 1 - r/M
+     (including uniqueness of the maximizing fiber union S** = union_{b_j=1} F_j)
+     for k = 2..6 and all 1 <= r < 2^k - 1.
+  2. Theorem 1(b)-(c): Full lower-bound chain, equality characterizations
+     (c = 1 and w in {1, k-1}), and rounding ceiling S(r)/M < k/4 for k = 2..12.
+  3. Theorem 1 Step 2: Cyclic run-merging identity
+     S(W) - S(W') = (2^{m1}-1)(2^{l2}-1)(2^{l1}*val(D) - R(D)) for k = 4..10.
+  4. Remark 2: Periodic horizon r = M/3 for even k = 2..16 (S(M/3) = (k/6)*M).
+  5. Theorem 2 & Corollary 1:
+     - Direct verification of the Gauss-sum duality identity for degree fibers
+       and |hat{g_j}(m)| <= B_j = min(2^j, 2^{k/2} - 2^{j-k/2}) for k = 2..6.
+     - Closed-form sum identity (1/2) sum B_j <= (k/4) 2^{k/2} for k = 4..30.
+     - Verification of Theorem 2's exact and closed-form Fourier upper bounds
+       against exhaustive contiguous D_max(k, r) for k = 4, 6, 8 (all r).
+  6. Table 1 (k = 4), Table 2 (primitivity of all 7 defining polynomials for
+     k = 6..19 and exact midpoint checks for k = 6, 8, 10, 13), and Section 7/8
+     examples (k = 6, r = 10; k = 8 strict count 156/254; k = 23, r = 10).
 """
 
+import cmath
+import math
 from fractions import Fraction
 
 
@@ -44,26 +54,33 @@ def cyclic_run_count(k: int, r: int) -> int:
     return transitions // 2
 
 
-def brute_force_min_tv(k: int, r: int) -> Fraction:
+def brute_force_subset_extrema(k: int, r: int) -> tuple[Fraction, Fraction, list[list[int]]]:
     M = (1 << k) - 1
-    best = None
+    best_min = None
+    best_max = None
+    max_vecs: list[list[int]] = []
 
-    def dfs(j: int, rem: int, acc: Fraction) -> None:
-        nonlocal best
+    def dfs(j: int, rem: int, acc: Fraction, vec: list[int]) -> None:
+        nonlocal best_min, best_max, max_vecs
         if j == k - 1:
             if 0 <= rem <= (1 << j):
-                val = acc + abs(Fraction(rem, r) - Fraction(1 << j, M))
-                if best is None or val < best:
-                    best = val
+                val = (acc + abs(Fraction(rem, r) - Fraction(1 << j, M))) / 2
+                if best_min is None or val < best_min:
+                    best_min = val
+                if best_max is None or val > best_max:
+                    best_max = val
+                    max_vecs = [vec + [rem]]
+                elif val == best_max:
+                    max_vecs.append(vec + [rem])
             return
         max_after = ((1 << k) - 1) - ((1 << (j + 1)) - 1)
         lo = max(0, rem - max_after)
         hi = min(1 << j, rem)
         for c in range(lo, hi + 1):
-            dfs(j + 1, rem - c, acc + abs(Fraction(c, r) - Fraction(1 << j, M)))
+            dfs(j + 1, rem - c, acc + abs(Fraction(c, r) - Fraction(1 << j, M)), vec + [c])
 
-    dfs(0, r, Fraction(0))
-    return best / 2
+    dfs(0, r, Fraction(0), [])
+    return best_min, best_max, max_vecs
 
 
 def degree_sequence(k: int, poly_int: int) -> list[int]:
@@ -82,7 +99,7 @@ def degree_sequence(k: int, poly_int: int) -> list[int]:
     return degs
 
 
-def extremal_contiguous_tv(k: int, poly_int: int, r: int) -> tuple[Fraction, Fraction]:
+def extremal_contiguous_tv_exact(k: int, poly_int: int, r: int) -> tuple[Fraction, Fraction]:
     M = (1 << k) - 1
     degs = degree_sequence(k, poly_int)
     counts = [0] * k
@@ -101,17 +118,57 @@ def extremal_contiguous_tv(k: int, poly_int: int, r: int) -> tuple[Fraction, Fra
     return best, worst
 
 
-def verify_exact_sharpness() -> None:
+def extremal_contiguous_tv_float(k: int, poly_int: int, r: int) -> tuple[float, float]:
+    M = (1 << k) - 1
+    degs = degree_sequence(k, poly_int)
+    q = [(1 << j) / M for j in range(k)]
+    counts = [0] * k
+    for t in range(r):
+        counts[degs[t]] += 1
+    cur_l1 = sum(abs(counts[j] / r - q[j]) for j in range(k))
+    best = cur_l1
+    worst = cur_l1
+    for t in range(M):
+        out_d = degs[t]
+        in_d = degs[(t + r) % M]
+        if out_d != in_d:
+            cur_l1 -= abs(counts[out_d] / r - q[out_d]) + abs(counts[in_d] / r - q[in_d])
+            counts[out_d] -= 1
+            counts[in_d] += 1
+            cur_l1 += abs(counts[out_d] / r - q[out_d]) + abs(counts[in_d] / r - q[in_d])
+            if cur_l1 < best:
+                best = cur_l1
+            if cur_l1 > worst:
+                worst = cur_l1
+    return 0.5 * best, 0.5 * worst
+
+
+def thm2_bounds(k: int, r: int) -> tuple[float, float]:
+    M = (1 << k) - 1
+    rp = min(r, M - r)
+    sum_B_half = 0.5 * sum(min(1 << j, (2 ** (k / 2)) - (2 ** (j - k / 2))) for j in range(k))
+    dir_int = (2 / math.pi) * (rp * math.asin(1.0 / rp) + math.log(rp + math.sqrt(rp * rp - 1)))
+    exact_ub = (sum_B_half * dir_int) / r
+    if rp == 1:
+        closed_ub = ((k / 4) * (2 ** (k / 2))) / r
+    else:
+        closed_ub = ((k / 4) * (2 ** (k / 2)) * ((2 / math.pi) * math.log(2 * rp) + 2 / 3)) / r
+    return exact_ub, closed_ub
+
+
+def verify_theorem1_sharpness_and_uniqueness() -> None:
     for k in range(2, 7):
         M = (1 << k) - 1
         for r in range(1, M):
-            formula = Fraction(cyclic_shift_sum(k, r), r * M)
-            bf = brute_force_min_tv(k, r)
-            assert formula == bf, f"Mismatch at k={k}, r={r}: {formula} != {bf}"
-    print("[PASS] Exact sharpness min_{|S|=r} TV(p_S, q) = S(r)/(rM) verified for k=2..6 (all r).")
+            mn, mx, max_vecs = brute_force_subset_extrema(k, r)
+            assert mn == Fraction(cyclic_shift_sum(k, r), r * M)
+            assert mx == Fraction(M - r, M)
+            expected_max_vec = [(1 << j) if ((r >> j) & 1) else 0 for j in range(k)]
+            assert max_vecs == [expected_max_vec], f"Non-unique maximizer at k={k}, r={r}"
+    print("[PASS] Theorem 1(a): Exact min = S(r)/(rM) and unique max = 1 - r/M verified for k=2..6 (all r).")
 
 
-def verify_inequalities_and_equality() -> None:
+def verify_theorem1_inequalities() -> None:
     for k in range(2, 13):
         M = (1 << k) - 1
         univ = (1 << (k - 1)) - 1
@@ -124,7 +181,7 @@ def verify_inequalities_and_equality() -> None:
             assert (s_val == hw) == (c == 1)
             assert (s_val == univ) == (w in (1, k - 1))
             assert Fraction(s_val, M) < Fraction(k, 4)
-    print("[PASS] Inequality chain, equality characterizations, and S(r)/M < k/4 verified for k=2..12.")
+    print("[PASS] Theorem 1(b)-(c): Inequality chain, equality conditions, and S(r)/M < k/4 verified for k=2..12.")
 
 
 def verify_merge_identity() -> None:
@@ -156,22 +213,92 @@ def verify_merge_identity() -> None:
             val_D = int(D, 2)
             R_D = int(D[::-1], 2)
             expected = ((1 << m1) - 1) * ((1 << l2) - 1) * ((1 << l1) * val_D - R_D)
-            assert s_W - s_Wp == expected
-            assert expected > 0
+            assert s_W - s_Wp == expected and expected > 0
             checked += 1
-    print(f"[PASS] Run-merging identity verified across {checked} words (k=4..10).")
+    print(f"[PASS] Theorem 1 Step 2: Run-merging identity verified across {checked} words (k=4..10).")
 
 
-def verify_periodic_and_examples() -> None:
+def verify_theorem2_gauss_and_fourier() -> None:
+    # 1. Exact Gauss-sum duality identity for k = 2..6
+    small_polys = [(2, 0b111), (3, 0b1011), (4, 0b10011), (5, 0b100101), (6, 0b1000011)]
+    for k, poly in small_polys:
+        M = (1 << k) - 1
+        powers = [0] * M
+        log_tbl = {}
+        x = 1
+        mask = 1 << k
+        for t in range(M):
+            powers[t] = x
+            log_tbl[x] = t
+            x <<= 1
+            if x & mask:
+                x ^= poly
+
+        def mul(a: int, b: int) -> int:
+            return 0 if (a == 0 or b == 0) else powers[(log_tbl[a] + log_tbl[b]) % M]
+
+        tr = [0] * (1 << k)
+        for a in range(1, 1 << k):
+            s = 0
+            cur = a
+            for _ in range(k):
+                s ^= cur
+                cur = mul(cur, cur)
+            tr[a] = s
+
+        V = [set(range(1 << j)) for j in range(k + 1)]
+        V_perp = [{y for y in range(1 << k) if all(tr[mul(x, y)] == 0 for x in V[j])} for j in range(k + 1)]
+        psi = [1.0 if tr[a] == 0 else -1.0 for a in range(1 << k)]
+
+        for m in range(1, M):
+            chi = [0j] * (1 << k)
+            for t in range(M):
+                chi[powers[t]] = cmath.exp(2j * math.pi * m * t / M)
+            G = sum(chi[z] * psi[z] for z in range(1, 1 << k))
+            assert abs(abs(G) - 2 ** (k / 2)) < 1e-9
+            for j in range(k):
+                Fj = V[j + 1] - V[j]
+                lhs = sum(chi[x] for x in Fj)
+                s1 = sum(chi[y].conjugate() for y in (V_perp[j + 1] - {0}))
+                s2 = sum(chi[y].conjugate() for y in (V_perp[j] - V_perp[j + 1]))
+                rhs = (2 ** (j - k)) * G * (s1 - s2)
+                assert abs(lhs - rhs) < 1e-9
+                B_j = min(1 << j, (2 ** (k / 2)) - (2 ** (j - k / 2)))
+                assert abs(lhs) <= B_j + 1e-9
+
+    # 2. Closed-form sum identity for (1/2) sum B_j, k = 2..30
+    for k in range(2, 31):
+        exact = 0.5 * sum(min(1 << j, (2 ** (k / 2)) - (2 ** (j - k / 2))) for j in range(k))
+        if k % 2 == 0:
+            formula = (k / 4) * (2 ** (k / 2))
+        else:
+            formula = ((k - 3 + 2 * math.sqrt(2)) / 4) * (2 ** (k / 2)) + (math.sqrt(2) - 1) / 2
+        assert abs(exact - formula) < 1e-9
+        if k >= 4 or k == 2:
+            assert exact <= (k / 4) * (2 ** (k / 2)) + 1e-12
+
+    # 3. Exhaustive check of Theorem 2 upper bounds against exact D_max for k = 4, 6, 8 (all r)
+    for k, poly in [(4, 0b10011), (6, 0b1000011), (8, 0b100011101)]:
+        M = (1 << k) - 1
+        for r in range(1, M):
+            _, dmax = extremal_contiguous_tv_float(k, poly, r)
+            ub_exact, ub_closed = thm2_bounds(k, r)
+            assert dmax <= ub_exact + 1e-12
+            if 2 <= r <= M - 2:
+                assert dmax <= ub_closed + 1e-12
+    print("[PASS] Theorem 2 & Corollary 1: Gauss-sum duality (k=2..6), B_j sum (k=2..30), and Fourier UB (k=4,6,8 all r) verified.")
+
+
+def verify_tables_and_examples() -> None:
+    # Periodic example r = M/3 for even k = 2..16
     for k in range(2, 18, 2):
         M = (1 << k) - 1
-        r = M // 3
-        assert cyclic_shift_sum(k, r) == (k * M) // 6
+        assert cyclic_shift_sum(k, M // 3) == (k * M) // 6
 
-    # Table 1: k=4, f(x) = x^4 + x + 1
+    # Table 1: k = 4, f(x) = x^4 + x + 1
     poly4 = 0b10011
     for r in range(1, 15):
-        dmin, _ = extremal_contiguous_tv(4, poly4, r)
+        dmin, _ = extremal_contiguous_tv_exact(4, poly4, r)
         assert dmin == Fraction(cyclic_shift_sum(4, r), r * 15)
 
     expected_tab1 = {
@@ -181,40 +308,42 @@ def verify_periodic_and_examples() -> None:
         10: (Fraction(1, 15), Fraction(1, 5), Fraction(2, 15)),
     }
     for r, (e_min, e_max, e_del) in expected_tab1.items():
-        dmin, dmax = extremal_contiguous_tv(4, poly4, r)
+        dmin, dmax = extremal_contiguous_tv_exact(4, poly4, r)
         assert (dmin, dmax, dmax - dmin) == (e_min, e_max, e_del)
 
-    # k=6, f(x) = x^6 + x + 1
+    # k = 6 strict count (32/62) and r = 10 darts example
     poly6 = 0b1000011
-    strict = 0
-    for r in range(1, 63):
-        dmin, _ = extremal_contiguous_tv(6, poly6, r)
-        if dmin > Fraction(cyclic_shift_sum(6, r), r * 63):
-            strict += 1
-    assert strict == 32
-    dmin6_10, dmax6_10 = extremal_contiguous_tv(6, poly6, 10)
+    strict6 = sum(
+        1 for r in range(1, 63)
+        if extremal_contiguous_tv_exact(6, poly6, r)[0] > Fraction(cyclic_shift_sum(6, r), r * 63)
+    )
+    assert strict6 == 32
+    dmin6_10, dmax6_10 = extremal_contiguous_tv_exact(6, poly6, 10)
     assert dmin6_10 == Fraction(26, 315)
     assert dmax6_10 == Fraction(97, 210)
     assert dmax6_10 - dmin6_10 == Fraction(239, 630)
 
-    # k=23, r=10
+    # k = 8 strict count (156/254)
+    poly8 = 0b100011101
+    strict8 = sum(
+        1 for r in range(1, 255)
+        if extremal_contiguous_tv_float(8, poly8, r)[0] > cyclic_shift_sum(8, r) / (r * 255) + 1e-14
+    )
+    assert strict8 == 156
+
+    # k = 23, r = 10 subset floor
     M23 = (1 << 23) - 1
     assert Fraction(cyclic_shift_sum(23, 10), 10 * M23) == Fraction(3670014, 41943035)
-    print("[PASS] Periodic example r=M/3, Table 1, k=6 (32/62 strict, r=10), and k=23 (r=10) verified.")
 
-
-def verify_table2_polynomials() -> None:
-    polys = [
-        (6, (1 << 6) | (1 << 1) | 1),
-        (7, (1 << 7) | (1 << 1) | 1),
+    # Table 2: verify primitivity of all 7 polynomials and exact midpoints for k = 6, 8, 10, 13
+    table2_polys = [
+        (6,  (1 << 6) | (1 << 1) | 1),
+        (8,  (1 << 8) | (1 << 4) | (1 << 3) | (1 << 2) | 1),
         (10, (1 << 10) | (1 << 3) | 1),
         (13, (1 << 13) | (1 << 4) | (1 << 3) | (1 << 1) | 1),
         (15, (1 << 15) | (1 << 1) | 1),
         (17, (1 << 17) | (1 << 3) | 1),
         (19, (1 << 19) | (1 << 5) | (1 << 2) | (1 << 1) | 1),
-        (21, (1 << 21) | (1 << 2) | 1),
-        (22, (1 << 22) | (1 << 1) | 1),
-        (23, (1 << 23) | (1 << 5) | 1),
     ]
 
     def poly_mul(a: int, b: int, mod: int, k: int) -> int:
@@ -249,18 +378,33 @@ def verify_table2_polynomials() -> None:
             fs.add(n)
         return fs
 
-    for k, p in polys:
+    for k, p in table2_polys:
         M = (1 << k) - 1
         assert poly_pow(2, M, p, k) == 1
         for q in prime_factors(M):
             assert poly_pow(2, M // q, p, k) != 1
-    print("[PASS] All 10 primitive polynomials in Table 2 verified primitive.")
+
+    expected_mid = {
+        6:  (0.04762, 0.15771, 1.2751),
+        8:  (0.00392, 0.08170, 1.0562),
+        10: (0.00489, 0.04232, 0.7950),
+        13: (0.00300, 0.01450, 0.4600),
+    }
+    for k, p in table2_polys[:4]:
+        M = (1 << k) - 1
+        r = M // 2
+        dmin, dmax = extremal_contiguous_tv_float(k, p, r)
+        _, ub_closed = thm2_bounds(k, r)
+        e_mn, e_mx, e_ub = expected_mid[k]
+        assert abs(dmin - e_mn) < 5e-5 and abs(dmax - e_mx) < 5e-5 and abs(ub_closed - e_ub) < 5e-4
+
+    print("[PASS] Periodic r=M/3, Table 1, k=6 & k=8 strict counts, k=23 example, and Table 2 polynomials/midpoints verified.")
 
 
 if __name__ == "__main__":
-    verify_exact_sharpness()
-    verify_inequalities_and_equality()
+    verify_theorem1_sharpness_and_uniqueness()
+    verify_theorem1_inequalities()
     verify_merge_identity()
-    verify_periodic_and_examples()
-    verify_table2_polynomials()
+    verify_theorem2_gauss_and_fourier()
+    verify_tables_and_examples()
     print("\nALL VERIFICATION CHECKS PASSED.")
