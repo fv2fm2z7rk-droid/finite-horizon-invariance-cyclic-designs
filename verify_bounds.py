@@ -13,16 +13,22 @@ Verifies:
      (c = 1 and w in {1, k-1}), and rounding ceiling S(r)/M < k/4 for k = 2..12.
   3. Theorem 1 Step 2: Cyclic run-merging identity
      S(W) - S(W') = (2^{m1}-1)(2^{l2}-1)(2^{l1}*val(D) - R(D)) for k = 4..10.
-  4. Remark 2: Periodic horizon r = M/3 for even k = 2..16 (S(M/3) = (k/6)*M).
-  5. Theorem 2 & Corollary 1:
+  4. Theorem 2 & Corollary 1:
      - Direct verification of the Gauss-sum duality identity for degree fibers
        and |hat{g_j}(m)| <= B_j = min(2^j, 2^{k/2} - 2^{j-k/2}) for k = 2..6.
      - Closed-form sum identity (1/2) sum B_j <= (k/4) 2^{k/2} for k = 4..30.
      - Verification of Theorem 2's exact and closed-form Fourier upper bounds
        against exhaustive contiguous D_max(k, r) for k = 4, 6, 8 (all r).
+  5. Theorem 3 & Corollary 1:
+     - Exact top-fiber spectrum |hat{g_{k-1}}(m)| = 2^{k/2 - 1} (k = 2..6) and
+       exact variance E[(C_{k-1} - r q(k-1))^2] = ((M+1)/(4 M^2)) r (M-r)
+       for all r at k = 4, 6, 8.
+     - Parseval upper bound on D_min and D_bar, and Parseval lower bound on
+       D_max, verified across all r for k = 4, 6, 8.
   6. Table 1 (k = 4), Table 2 (primitivity of all 7 defining polynomials for
      k = 6..19 and exact midpoint checks for k = 6, 8, 10, 13), and Section 7/8
-     examples (k = 6, r = 10; k = 8 strict count 156/254; k = 23, r = 10).
+     examples (periodic r = M/3; k = 6, r = 10; k = 8 strict count 156/254;
+     k = 23, r = 10).
 """
 
 import cmath
@@ -118,7 +124,8 @@ def extremal_contiguous_tv_exact(k: int, poly_int: int, r: int) -> tuple[Fractio
     return best, worst
 
 
-def extremal_contiguous_tv_float(k: int, poly_int: int, r: int) -> tuple[float, float]:
+def contiguous_stats_float(k: int, poly_int: int, r: int) -> tuple[float, float, float, float]:
+    """Return (D_min, D_bar, D_max, Var(C_{k-1})) over all M starting shifts."""
     M = (1 << k) - 1
     degs = degree_sequence(k, poly_int)
     q = [(1 << j) / M for j in range(k)]
@@ -128,7 +135,17 @@ def extremal_contiguous_tv_float(k: int, poly_int: int, r: int) -> tuple[float, 
     cur_l1 = sum(abs(counts[j] / r - q[j]) for j in range(k))
     best = cur_l1
     worst = cur_l1
+    total_l1 = 0.0
+    top_sq_sum = 0.0
+    rq_top = r * q[k - 1]
     for t in range(M):
+        total_l1 += cur_l1
+        diff_top = counts[k - 1] - rq_top
+        top_sq_sum += diff_top * diff_top
+        if cur_l1 < best:
+            best = cur_l1
+        if cur_l1 > worst:
+            worst = cur_l1
         out_d = degs[t]
         in_d = degs[(t + r) % M]
         if out_d != in_d:
@@ -136,11 +153,7 @@ def extremal_contiguous_tv_float(k: int, poly_int: int, r: int) -> tuple[float, 
             counts[out_d] -= 1
             counts[in_d] += 1
             cur_l1 += abs(counts[out_d] / r - q[out_d]) + abs(counts[in_d] / r - q[in_d])
-            if cur_l1 < best:
-                best = cur_l1
-            if cur_l1 > worst:
-                worst = cur_l1
-    return 0.5 * best, 0.5 * worst
+    return 0.5 * best, 0.5 * (total_l1 / M), 0.5 * worst, top_sq_sum / M
 
 
 def thm2_bounds(k: int, r: int) -> tuple[float, float]:
@@ -154,6 +167,17 @@ def thm2_bounds(k: int, r: int) -> tuple[float, float]:
     else:
         closed_ub = ((k / 4) * (2 ** (k / 2)) * ((2 / math.pi) * math.log(2 * rp) + 2 / 3)) / r
     return exact_ub, closed_ub
+
+
+def thm3_bounds(k: int, r: int) -> tuple[float, float, float]:
+    """Return (parseval_ub_exact, parseval_ub_closed, dmax_lb)."""
+    M = (1 << k) - 1
+    sum_B_half = 0.5 * sum(min(1 << j, (2 ** (k / 2)) - (2 ** (j - k / 2))) for j in range(k))
+    factor = math.sqrt((M - r) / r) / M
+    pub_exact = sum_B_half * factor
+    pub_closed = (k * (2 ** (k / 2)) / 4) * factor
+    dmax_lb = ((2 ** (k / 2)) / 2) * factor
+    return pub_exact, pub_closed, dmax_lb
 
 
 def verify_theorem1_sharpness_and_uniqueness() -> None:
@@ -218,8 +242,8 @@ def verify_merge_identity() -> None:
     print(f"[PASS] Theorem 1 Step 2: Run-merging identity verified across {checked} words (k=4..10).")
 
 
-def verify_theorem2_gauss_and_fourier() -> None:
-    # 1. Exact Gauss-sum duality identity for k = 2..6
+def verify_theorems2_and_3() -> None:
+    # 1. Exact Gauss-sum duality identity & constant top-fiber spectrum for k = 2..6
     small_polys = [(2, 0b111), (3, 0b1011), (4, 0b10011), (5, 0b100101), (6, 0b1000011)]
     for k, poly in small_polys:
         M = (1 << k) - 1
@@ -265,6 +289,8 @@ def verify_theorem2_gauss_and_fourier() -> None:
                 assert abs(lhs - rhs) < 1e-9
                 B_j = min(1 << j, (2 ** (k / 2)) - (2 ** (j - k / 2)))
                 assert abs(lhs) <= B_j + 1e-9
+                if j == k - 1:
+                    assert abs(abs(lhs) - 2 ** (k / 2 - 1)) < 1e-9
 
     # 2. Closed-form sum identity for (1/2) sum B_j, k = 2..30
     for k in range(2, 31):
@@ -277,16 +303,21 @@ def verify_theorem2_gauss_and_fourier() -> None:
         if k >= 4 or k == 2:
             assert exact <= (k / 4) * (2 ** (k / 2)) + 1e-12
 
-    # 3. Exhaustive check of Theorem 2 upper bounds against exact D_max for k = 4, 6, 8 (all r)
+    # 3. Exhaustive check of Theorem 2 & Theorem 3 bounds + top-fiber variance for k = 4, 6, 8 (all r)
     for k, poly in [(4, 0b10011), (6, 0b1000011), (8, 0b100011101)]:
         M = (1 << k) - 1
         for r in range(1, M):
-            _, dmax = extremal_contiguous_tv_float(k, poly, r)
-            ub_exact, ub_closed = thm2_bounds(k, r)
-            assert dmax <= ub_exact + 1e-12
+            dmin, dbar, dmax, var_top = contiguous_stats_float(k, poly, r)
+            ub2_exact, ub2_closed = thm2_bounds(k, r)
+            pub_exact, pub_closed, dmax_lb = thm3_bounds(k, r)
+            expected_var_top = ((M + 1) / (4 * M * M)) * r * (M - r)
+            assert abs(var_top - expected_var_top) < 1e-9
+            assert dmin <= dbar + 1e-12 <= pub_exact + 1e-12 <= pub_closed + 1e-12 < k / (4 * math.sqrt(r))
+            assert r * dbar <= (k / 8) * (2 ** (k / 2)) + 1e-12
+            assert dmax_lb <= dmax + 1e-12 <= ub2_exact + 1e-12
             if 2 <= r <= M - 2:
-                assert dmax <= ub_closed + 1e-12
-    print("[PASS] Theorem 2 & Corollary 1: Gauss-sum duality (k=2..6), B_j sum (k=2..30), and Fourier UB (k=4,6,8 all r) verified.")
+                assert dmax <= ub2_closed + 1e-12
+    print("[PASS] Theorems 2 & 3 + Corollary 1: Gauss-sum duality, top-fiber spectrum/variance, Parseval & Fourier bounds verified.")
 
 
 def verify_tables_and_examples() -> None:
@@ -327,7 +358,7 @@ def verify_tables_and_examples() -> None:
     poly8 = 0b100011101
     strict8 = sum(
         1 for r in range(1, 255)
-        if extremal_contiguous_tv_float(8, poly8, r)[0] > cyclic_shift_sum(8, r) / (r * 255) + 1e-14
+        if contiguous_stats_float(8, poly8, r)[0] > cyclic_shift_sum(8, r) / (r * 255) + 1e-14
     )
     assert strict8 == 156
 
@@ -385,18 +416,21 @@ def verify_tables_and_examples() -> None:
             assert poly_pow(2, M // q, p, k) != 1
 
     expected_mid = {
-        6:  (0.04762, 0.15771, 1.2751),
-        8:  (0.00392, 0.08170, 1.0562),
-        10: (0.00489, 0.04232, 0.7950),
-        13: (0.00300, 0.01450, 0.4600),
+        6:  (0.04762, 0.09589, 0.19352, 0.06451, 0.15771, 1.2751),
+        8:  (0.00392, 0.04207, 0.12598, 0.03150, 0.08170, 1.0562),
+        10: (0.00489, 0.02249, 0.07828, 0.01566, 0.04232, 0.7950),
+        13: (0.00300, 0.00717, 0.03592, 0.00553, 0.01450, 0.4600),
     }
     for k, p in table2_polys[:4]:
         M = (1 << k) - 1
         r = M // 2
-        dmin, dmax = extremal_contiguous_tv_float(k, p, r)
-        _, ub_closed = thm2_bounds(k, r)
-        e_mn, e_mx, e_ub = expected_mid[k]
-        assert abs(dmin - e_mn) < 5e-5 and abs(dmax - e_mx) < 5e-5 and abs(ub_closed - e_ub) < 5e-4
+        dmin, dbar, dmax, _ = contiguous_stats_float(k, p, r)
+        _, pub_closed, dmax_lb = thm3_bounds(k, r)
+        _, ub2_closed = thm2_bounds(k, r)
+        e_mn, e_bar, e_pub, e_lb, e_mx, e_ub2 = expected_mid[k]
+        assert abs(dmin - e_mn) < 5e-5 and abs(dbar - e_bar) < 5e-5
+        assert abs(pub_closed - e_pub) < 5e-5 and abs(dmax_lb - e_lb) < 5e-5
+        assert abs(dmax - e_mx) < 5e-5 and abs(ub2_closed - e_ub2) < 5e-4
 
     print("[PASS] Periodic r=M/3, Table 1, k=6 & k=8 strict counts, k=23 example, and Table 2 polynomials/midpoints verified.")
 
@@ -405,6 +439,6 @@ if __name__ == "__main__":
     verify_theorem1_sharpness_and_uniqueness()
     verify_theorem1_inequalities()
     verify_merge_identity()
-    verify_theorem2_gauss_and_fourier()
+    verify_theorems2_and_3()
     verify_tables_and_examples()
     print("\nALL VERIFICATION CHECKS PASSED.")
