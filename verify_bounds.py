@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """
 Standalone verification script (Python 3 standard library only) for:
-  "Finite-Horizon Invariance Loss in Cyclic Combinatorial Designs over Binary Finite Fields"
+  "Discrepancy of Complete Flags for Subsets and Cyclic Arcs in GF(2^k)^*"
   by Joonas Pääkkönen
+
+The script numerically verifies the polynomial-basis complete F_2-flag
+in GF(2^k)^*, where the strata F_j = V_{j+1} \\ V_j coincide with the
+degree fibers of binary m-sequences. Cyclic arcs are contiguous
+multiplicative orbit fragments.
 
 Verifies:
   1. Theorem 1(a): Exact two-sided sharpness over arbitrary r-element subsets
@@ -41,8 +46,8 @@ Verifies:
        primitive polynomials of degree k = 2..7 (35 polynomials total), plus the
        sharpness check at k = 6, f(x) = x^6 + x + 1, alpha = x^{17} and x^{46}
        showing D_min(6, 6) = 1/7 > 5/42 = S(6)/(6*63).
-  9. Proposition 1 (Single-fiber discrete IVT obstruction):
-     - Every individual fiber j in {0, ..., k-1} hits its nearest-integer count
+  9. Proposition 1 (Single-stratum discrete IVT obstruction):
+     - Every individual stratum j in {0, ..., k-1} hits its nearest-integer count
        C_j* at some shift delta in F* for all 1 <= r < M, k = 2..7.
 """
 
@@ -756,9 +761,9 @@ def verify_proposition1_single_fiber_ivt() -> None:
                 assert any((pref[j][t + r] - pref[j][t]) == c_star for t in range(M))
                 total_checks += 1
     print(
-        f"[PASS] Proposition 1 (Single-fiber discrete IVT obstruction): "
-        f"Verified C_{{j,delta,r}} = C_j* attained for every fiber and every 1 <= r < M "
-        f"across k=2..7 ({total_checks} fiber-horizon pairs)."
+        f"[PASS] Proposition 1 (Single-stratum discrete IVT obstruction): "
+        f"Verified C_{{j,delta,r}} = C_j* attained for every stratum and every 1 <= r < M "
+        f"across k=2..7 ({total_checks} stratum-horizon pairs)."
     )
 
 
