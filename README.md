@@ -79,13 +79,20 @@ for an absolute constant $`C>0`$. In particular, for every fixed $`0<\varepsilon
 
 ## Requirements
 
-Python 3 only. The script imports just `math`, `cmath`, `random`, `decimal`, and `fractions` from the standard library, so nothing needs installing.
+- `verify_bounds.py` uses Python 3 only (`math`, `cmath`, `random`, `decimal`, and `fractions` from the standard library), so nothing needs installing.
+- `generate_fig2.py` requires Python 3.8+, NumPy, and Matplotlib.
 
 ## Usage
 
     python3 verify_bounds.py
 
 All arithmetic is exact (`fractions.Fraction`) except where Gauss sums or floating-point Parseval checks need complex/real values. The script prints one `[PASS]` line per check group and ends with `ALL VERIFICATION CHECKS PASSED.`
+
+    python3 generate_fig2.py
+
+Reproduces Figure 2 (`tv_bounds_vs_r.pdf`) and writes `k19_exact_horizons.csv`: exact $`D_{\min}`$, $`\overline{D}`$, $`D_{\max}`$ and analytic bounds for the 73 sampled $`k=19`$ horizons of panel (b). Optional `--outdir DIR` writes the outputs to another directory; `--check` additionally verifies the Table 3 midpoint row ($`k=19`$, $`r=\lfloor M/2\rfloor=262143`$).
+
+The committed `k19_exact_horizons.csv` is that 73-row table (header plus 73 data rows). Columns: `r`, `D_min`, `D_bar`, `D_max`, `S_r_over_rM`, `univ_floor`, `parseval_ub`, `parseval_lb`, `fourier_ub`, `subset_max`.
 
 ## Verification checks
 
