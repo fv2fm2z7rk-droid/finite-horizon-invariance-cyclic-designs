@@ -2,6 +2,8 @@
 
 Verification code for the paper by **Joonas Pääkkönen** (Dalarna University; [ORCID: 0000-0002-0407-597X](https://orcid.org/0000-0002-0407-597X)).
 
+Preprint on Zenodo (Version v3, published 23 December 2026): [10.5281/zenodo.25581571](https://doi.org/10.5281/zenodo.25581571) · all versions: [10.5281/zenodo.25580053](https://doi.org/10.5281/zenodo.25580053)
+
 ## Overview
 
 Let $`F=\mathrm{GF}(2^k)`$ and write $`F^\times`$ for the multiplicative group of order $`M=2^k-1`$. A complete $`\mathbb{F}_2`$-flag is a chain of $`\mathbb{F}_2`$-subspaces $`\{0\}\subset V_1\subset\cdots\subset V_k=F`$ with $`\dim V_j=j`$. The associated strata $`F_j=V_{j+1}\setminus V_j`$ ($`j=0,\ldots,k-1`$) partition $`F^\times`$, with $`|F_j|=2^j`$. The polynomial-basis flag $`V_j=\mathrm{span}\{1,x,\ldots,x^{j-1}\}`$ recovers the classical degree fibers of binary $`m`$-sequences.
@@ -104,8 +106,10 @@ All arithmetic is exact (`fractions.Fraction`) except where Gauss sums or floati
     @misc{paakkonen2027flags,
       author = {P{\"a}{\"a}kk{\"o}nen, Joonas},
       title  = {Discrepancy of Complete Flags for Subsets and Cyclic Arcs in {$\mathrm{GF}(2^k)^\times$}},
-      year   = {2027},
-      note   = {arXiv preprint, January 2027}
+      year   = {2026},
+      doi    = {10.5281/zenodo.25581571},
+      url    = {https://doi.org/10.5281/zenodo.25581571},
+      note   = {Zenodo preprint, Version v3, 23 December 2026; all versions: 10.5281/zenodo.25580053; arXiv version planned, January 2027}
     }
 
 Companion paper:
