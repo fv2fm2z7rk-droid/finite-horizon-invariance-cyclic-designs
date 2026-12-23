@@ -19,28 +19,36 @@ Verifies:
   3. Theorem 1 Step 2: Cyclic run-merging identity
      S(W) - S(W') = (2^{m1}-1)(2^{l2}-1)(2^{l1}*val(D) - R(D)) for k = 4..10.
   4. Theorem 2 & Corollary 1:
-     - Direct verification of the Gauss-sum duality identity for degree fibers
-       and |hat{g_j}(m)| <= B_j = min(2^j, 2^{k/2} - 2^{j-k/2}) for k = 2..6.
+     - Direct verification of the Gauss-sum duality identity for flag strata
+       and |hat{g_j}(m)| <= B_j = min(2^j, 2^{k/2} - 2^{j-k/2}) for k = 2..7
+       (polynomial-basis flag) and for seeded random complete F_2-flags at
+       k = 4..8.
      - Closed-form sum identity (1/2) sum B_j <= (k/4) 2^{k/2} for k = 4..30.
      - Verification of Theorem 2's exact and closed-form Fourier upper bounds
-       against exhaustive contiguous D_max(k, r) for k = 4, 6, 8 (all r).
+       against exhaustive contiguous D_max(k, r) for k = 4, 5, 6, 7, 8, 9 (all r).
   5. Theorem 3 & Corollary 1 (generalized to arbitrary r-element subsets Z):
-     - Exact top-fiber spectrum |hat{g_{k-1}}(m)| = 2^{k/2 - 1} (k = 2..6) and
+     - Exact top-fiber spectrum |hat{g_{k-1}}(m)| = 2^{k/2 - 1} (k = 2..7) and
        exact variance E[(C_{k-1, delta Z} - r q(k-1))^2] = ((M+1)/(4 M^2)) r (M-r)
-       for all contiguous orbits (k = 4, 6, 8, all r) AND arbitrary non-contiguous
+       for all contiguous orbits (k = 4..9, all r) AND arbitrary non-contiguous
        subsets Z (worst-case S**, strided subsets, and seeded random subsets).
      - Parseval upper bound on D_min(Z) and D_bar(Z), and universal minimax
-       lower bound on D_max(Z), verified for contiguous and non-contiguous Z.
+       lower bound on D_max(Z), verified for contiguous and non-contiguous Z,
+       including odd k and random flags / primitive generators.
   6. Table 2 (k = 4), Table 3 (primitivity of all 7 defining polynomials for
-     k = 6..19, exact midpoint checks for k = 6, 8, 10, 13, and k = 19 minimax
-     ratio > 360x), and Section 6/7 examples (periodic r = M/3; k = 6, r = 10
-     with minimax floor 0.1462; k = 8 strict count 156/254; k = 23, r = 10 with
-     minimax floor 0.1581).
+     k = 6..19; exact midpoint D_min, D_bar, D_max and analytic bounds for ALL
+     7 rows k = 6, 8, 10, 13, 15, 17, 19, at half-ulp rounding), and Section 6/7
+     examples (periodic r = M/3; k = 4, r = 5 attaining shifts; k = 6, r = 10
+     with minimax floor 0.1462; k = 8 Parseval threshold 5..250 and strict count
+     156/254; k = 8 D_max(8,1)=D_max(8,254)=1-r/M; k = 19 Fourier threshold
+     [27666, 496621]; Fourier onset at k = 13; k = 23, r = 10 with minimax
+     floor 0.1581).
   7. Theorem 4 & Corollary 1 (L^2-L^inf lower bound on D_bar(k, r)):
      - Exact top-fiber ||X_{k-1}||_inf <= 2^{k/2 - 1}((2/pi) ln(2r') + 2/3)
        and D_bar(k, r) >= 2^{k/2}(M-r) / (2 M^2 ((2/pi) ln(2r') + 2/3)) across
        k = 2..13 (all 1 <= r < M for k = 2..8, sampled r for k = 9..13), plus
-       Corollary 1's two-sided midpoint D_bar bracket for k = 4..13.
+       Corollary 1's two-sided midpoint D_bar bracket for k = 4..13, and the
+       same identities on seeded random complete flags and primitive elements
+       for k = 4..8.
   8. Theorem 5 (Universal equality on short and near-full horizons):
      - D_min(k, r) = S(r)/(rM) for all 1 <= r <= k and M-k <= r < M across ALL
        primitive polynomials of degree k = 2..7 (35 polynomials total), plus the
@@ -48,12 +56,15 @@ Verifies:
        showing D_min(6, 6) = 1/7 > 5/42 = S(6)/(6*63).
   9. Proposition 1 (Single-stratum discrete IVT obstruction):
      - Every individual stratum j in {0, ..., k-1} hits its nearest-integer count
-       C_j* at some shift delta in F* for all 1 <= r < M, k = 2..7.
+       C_j* at some shift delta in F* for all 1 <= r < M, k = 2..7 (polynomial
+       basis) and for seeded random complete F_2-flags and primitive elements
+       at k = 4..8.
 """
 
 import cmath
 import math
 import random
+from decimal import Decimal, ROUND_HALF_EVEN
 from fractions import Fraction
 
 
@@ -145,10 +156,76 @@ def extremal_contiguous_tv_exact(k: int, poly_int: int, r: int) -> tuple[Fractio
     return best, worst
 
 
-def contiguous_stats_float(k: int, poly_int: int, r: int) -> tuple[float, float, float, float]:
+def _gf2_parity(x: int) -> int:
+    return bin(x).count("1") & 1
+
+
+def _gf2_apply(rows: list[int], vec: int) -> int:
+    out = 0
+    for i, row in enumerate(rows):
+        if _gf2_parity(row & vec):
+            out |= 1 << i
+    return out
+
+
+def _gf2_invert(rows: list[int], k: int) -> list[int] | None:
+    a = rows[:]
+    inv = [1 << i for i in range(k)]
+    for col in range(k):
+        pivot = None
+        for r in range(col, k):
+            if (a[r] >> col) & 1:
+                pivot = r
+                break
+        if pivot is None:
+            return None
+        a[col], a[pivot] = a[pivot], a[col]
+        inv[col], inv[pivot] = inv[pivot], inv[col]
+        for r in range(k):
+            if r != col and ((a[r] >> col) & 1):
+                a[r] ^= a[col]
+                inv[r] ^= inv[col]
+    return inv
+
+
+def _random_invertible_flag(k: int, rng: random.Random) -> list[int]:
+    """Return P^{-1} rows for a random complete F_2-flag (P in GL(k, 2), not I)."""
+    identity = [1 << i for i in range(k)]
+    while True:
+        rows = [rng.getrandbits(k) for _ in range(k)]
+        if rows == identity:
+            continue
+        inv = _gf2_invert(rows, k)
+        if inv is not None:
+            return inv
+
+
+def _random_primitive_step(k: int, rng: random.Random) -> int:
+    M = (1 << k) - 1
+    while True:
+        step = rng.randrange(2, M)
+        if math.gcd(step, M) == 1:
+            return step
+
+
+def stratum_sequence(
+    k: int, poly: int, step: int = 1, basis_inv: list[int] | None = None
+) -> list[int]:
+    """Stratum of alpha^t under an optional change-of-basis complete flag."""
+    M = (1 << k) - 1
+    alpha = _poly_pow_mod(2, step, poly, k)
+    seq = [0] * M
+    x = 1
+    for t in range(M):
+        y = x if basis_inv is None else _gf2_apply(basis_inv, x)
+        seq[t] = y.bit_length() - 1
+        x = _poly_mul_mod(x, alpha, poly, k)
+    return seq
+
+
+def contiguous_stats_from_seq(k: int, degs: list[int], r: int) -> tuple[float, float, float, float]:
     """Return (D_min, D_bar, D_max, Var(C_{k-1})) over all M starting shifts."""
     M = (1 << k) - 1
-    degs = degree_sequence(k, poly_int)
     q = [(1 << j) / M for j in range(k)]
     counts = [0] * k
     for t in range(r):
@@ -175,6 +252,140 @@ def contiguous_stats_float(k: int, poly_int: int, r: int) -> tuple[float, float,
             counts[in_d] += 1
             cur_l1 += abs(counts[out_d] / r - q[out_d]) + abs(counts[in_d] / r - q[in_d])
     return 0.5 * best, 0.5 * (total_l1 / M), 0.5 * worst, top_sq_sum / M
+
+
+def contiguous_tv_exact_from_seq(k: int, degs: list[int], r: int) -> tuple[Fraction, Fraction, Fraction]:
+    """Exact (D_min, D_bar, D_max) via an O(M) integer sliding window."""
+    M = (1 << k) - 1
+    counts = [0] * k
+    targets = [r << j for j in range(k)]
+    for t in range(r):
+        counts[degs[t]] += 1
+    cur = sum(abs(counts[j] * M - targets[j]) for j in range(k))
+    best = cur
+    worst = cur
+    total = 0
+    for t in range(M):
+        total += cur
+        if cur < best:
+            best = cur
+        if cur > worst:
+            worst = cur
+        out_d = degs[t]
+        in_d = degs[(t + r) % M]
+        if out_d != in_d:
+            cur -= abs(counts[out_d] * M - targets[out_d])
+            cur -= abs(counts[in_d] * M - targets[in_d])
+            counts[out_d] -= 1
+            counts[in_d] += 1
+            cur += abs(counts[out_d] * M - targets[out_d])
+            cur += abs(counts[in_d] * M - targets[in_d])
+    den = 2 * r * M
+    return Fraction(best, den), Fraction(total, den * M), Fraction(worst, den)
+
+
+def _assert_half_ulp_rounded(exact, reported: str, ndigits: int, label: str) -> None:
+    """Require `reported` to be the ndigits-decimal rounding of `exact` (half-ulp)."""
+    q = Decimal(10) ** -ndigits
+    if isinstance(exact, Fraction):
+        value = Decimal(exact.numerator) / Decimal(exact.denominator)
+    else:
+        value = Decimal.from_float(float(exact))
+    rounded = value.quantize(q, rounding=ROUND_HALF_EVEN)
+    reported_q = Decimal(reported).quantize(q)
+    assert rounded == reported_q, f"{label}: rounded {rounded} != reported {reported} (exact={value})"
+    assert abs(value - Decimal(reported)) <= q / 2, (
+        f"{label}: |{value} - {reported}| exceeds half-ulp {q / 2}"
+    )
+
+
+def _flag_subspaces(k: int, basis_inv: list[int] | None) -> list[set[int]]:
+    if basis_inv is None:
+        return [set(range(1 << j)) for j in range(k + 1)]
+    V: list[set[int]] = [set() for _ in range(k + 1)]
+    for y in range(1 << k):
+        c = _gf2_apply(basis_inv, y)
+        for j in range(c.bit_length(), k + 1):
+            V[j].add(y)
+    return V
+
+
+def _verify_gauss_sum_duality(k: int, poly: int, basis_inv: list[int] | None = None) -> None:
+    M = (1 << k) - 1
+    powers = [0] * M
+    log_tbl: dict[int, int] = {}
+    x = 1
+    mask = 1 << k
+    for t in range(M):
+        powers[t] = x
+        log_tbl[x] = t
+        x <<= 1
+        if x & mask:
+            x ^= poly
+
+    def mul(a: int, b: int) -> int:
+        return 0 if (a == 0 or b == 0) else powers[(log_tbl[a] + log_tbl[b]) % M]
+
+    tr = [0] * (1 << k)
+    for a in range(1, 1 << k):
+        s = 0
+        cur = a
+        for _ in range(k):
+            s ^= cur
+            cur = mul(cur, cur)
+        tr[a] = s
+
+    V = _flag_subspaces(k, basis_inv)
+    V_perp = [
+        {y for y in range(1 << k) if all(tr[mul(x, y)] == 0 for x in V[j])}
+        for j in range(k + 1)
+    ]
+    psi = [1.0 if tr[a] == 0 else -1.0 for a in range(1 << k)]
+
+    for m in range(1, M):
+        chi = [0j] * (1 << k)
+        for t in range(M):
+            chi[powers[t]] = cmath.exp(2j * math.pi * m * t / M)
+        G = sum(chi[z] * psi[z] for z in range(1, 1 << k))
+        assert abs(abs(G) - 2 ** (k / 2)) < 1e-9
+        for j in range(k):
+            Fj = V[j + 1] - V[j]
+            lhs = sum(chi[x] for x in Fj)
+            s1 = sum(chi[y].conjugate() for y in (V_perp[j + 1] - {0}))
+            s2 = sum(chi[y].conjugate() for y in (V_perp[j] - V_perp[j + 1]))
+            rhs = (2 ** (j - k)) * G * (s1 - s2)
+            assert abs(lhs - rhs) < 1e-9
+            B_j = min(1 << j, (2 ** (k / 2)) - (2 ** (j - k / 2)))
+            assert abs(lhs) <= B_j + 1e-9
+            if j == k - 1:
+                assert abs(abs(lhs) - 2 ** (k / 2 - 1)) < 1e-9
+
+
+def _stratum_prefixes(k: int, degs: list[int]) -> list[list[int]]:
+    M = len(degs)
+    d2 = degs + degs
+    pref = [[0] * (2 * M + 1) for _ in range(k)]
+    for j in range(k):
+        s = 0
+        pj = pref[j]
+        for i, d in enumerate(d2):
+            if d == j:
+                s += 1
+            pj[i + 1] = s
+    return pref
+
+
+def _tv_at_offset_exact(k: int, degs: list[int], r: int, t0: int) -> Fraction:
+    M = (1 << k) - 1
+    counts = [0] * k
+    for i in range(r):
+        counts[degs[(t0 + i) % M]] += 1
+    return sum(abs(Fraction(counts[j], r) - Fraction(1 << j, M)) for j in range(k)) / 2
+
+
+def contiguous_stats_float(k: int, poly_int: int, r: int) -> tuple[float, float, float, float]:
+    """Return (D_min, D_bar, D_max, Var(C_{k-1})) over all M starting shifts."""
+    return contiguous_stats_from_seq(k, degree_sequence(k, poly_int), r)
 
 
 def thm2_bounds(k: int, r: int) -> tuple[float, float]:
@@ -264,54 +475,17 @@ def verify_merge_identity() -> None:
 
 
 def verify_theorems2_and_3() -> None:
-    # 1. Exact Gauss-sum duality identity & constant top-fiber spectrum for k = 2..6
-    small_polys = [(2, 0b111), (3, 0b1011), (4, 0b10011), (5, 0b100101), (6, 0b1000011)]
+    # 1. Exact Gauss-sum duality identity & constant top-fiber spectrum for k = 2..7
+    small_polys = [
+        (2, 0b111),
+        (3, 0b1011),
+        (4, 0b10011),
+        (5, 0b100101),
+        (6, 0b1000011),
+        (7, 0b10000011),
+    ]
     for k, poly in small_polys:
-        M = (1 << k) - 1
-        powers = [0] * M
-        log_tbl = {}
-        x = 1
-        mask = 1 << k
-        for t in range(M):
-            powers[t] = x
-            log_tbl[x] = t
-            x <<= 1
-            if x & mask:
-                x ^= poly
-
-        def mul(a: int, b: int) -> int:
-            return 0 if (a == 0 or b == 0) else powers[(log_tbl[a] + log_tbl[b]) % M]
-
-        tr = [0] * (1 << k)
-        for a in range(1, 1 << k):
-            s = 0
-            cur = a
-            for _ in range(k):
-                s ^= cur
-                cur = mul(cur, cur)
-            tr[a] = s
-
-        V = [set(range(1 << j)) for j in range(k + 1)]
-        V_perp = [{y for y in range(1 << k) if all(tr[mul(x, y)] == 0 for x in V[j])} for j in range(k + 1)]
-        psi = [1.0 if tr[a] == 0 else -1.0 for a in range(1 << k)]
-
-        for m in range(1, M):
-            chi = [0j] * (1 << k)
-            for t in range(M):
-                chi[powers[t]] = cmath.exp(2j * math.pi * m * t / M)
-            G = sum(chi[z] * psi[z] for z in range(1, 1 << k))
-            assert abs(abs(G) - 2 ** (k / 2)) < 1e-9
-            for j in range(k):
-                Fj = V[j + 1] - V[j]
-                lhs = sum(chi[x] for x in Fj)
-                s1 = sum(chi[y].conjugate() for y in (V_perp[j + 1] - {0}))
-                s2 = sum(chi[y].conjugate() for y in (V_perp[j] - V_perp[j + 1]))
-                rhs = (2 ** (j - k)) * G * (s1 - s2)
-                assert abs(lhs - rhs) < 1e-9
-                B_j = min(1 << j, (2 ** (k / 2)) - (2 ** (j - k / 2)))
-                assert abs(lhs) <= B_j + 1e-9
-                if j == k - 1:
-                    assert abs(abs(lhs) - 2 ** (k / 2 - 1)) < 1e-9
+        _verify_gauss_sum_duality(k, poly)
 
     # 2. Closed-form sum identity for (1/2) sum B_j, k = 2..30
     for k in range(2, 31):
@@ -324,11 +498,20 @@ def verify_theorems2_and_3() -> None:
         if k >= 4 or k == 2:
             assert exact <= (k / 4) * (2 ** (k / 2)) + 1e-12
 
-    # 3. Exhaustive check of Theorem 2 & Theorem 3 bounds + top-fiber variance for k = 4, 6, 8 (all r)
-    for k, poly in [(4, 0b10011), (6, 0b1000011), (8, 0b100011101)]:
+    # 3. Exhaustive Theorem 2 & 3 bounds + top-fiber variance, including odd k
+    configs = [
+        (4, 0b10011),
+        (5, 0b100101),
+        (6, 0b1000011),
+        (7, 0b10000011),
+        (8, 0b100011101),
+        (9, 0b1000010001),
+    ]
+    for k, poly in configs:
+        degs = degree_sequence(k, poly)
         M = (1 << k) - 1
         for r in range(1, M):
-            dmin, dbar, dmax, var_top = contiguous_stats_float(k, poly, r)
+            dmin, dbar, dmax, var_top = contiguous_stats_from_seq(k, degs, r)
             ub2_exact, ub2_closed = thm2_bounds(k, r)
             pub_exact, pub_closed, dmax_lb = thm3_bounds(k, r)
             expected_var_top = ((M + 1) / (4 * M * M)) * r * (M - r)
@@ -338,7 +521,10 @@ def verify_theorems2_and_3() -> None:
             assert dmax_lb <= dmax + 1e-12 <= ub2_exact + 1e-12
             if 2 <= r <= M - 2:
                 assert dmax <= ub2_closed + 1e-12
-    print("[PASS] Theorems 2 & 3 + Corollary 1: Gauss-sum duality, top-fiber spectrum/variance, Parseval & Fourier bounds verified.")
+    print(
+        "[PASS] Theorems 2 & 3 + Corollary 1: Gauss-sum duality, top-fiber spectrum/variance, "
+        "Parseval & Fourier bounds verified (incl. odd k=5,7,9)."
+    )
 
 
 def verify_tables_and_examples() -> None:
@@ -387,8 +573,8 @@ def verify_tables_and_examples() -> None:
     M23 = (1 << 23) - 1
     assert Fraction(cyclic_shift_sum(23, 10), 10 * M23) == Fraction(3670014, 41943035)
 
-    # Table 3: verify primitivity of all 7 polynomials and exact midpoints for k = 6, 8, 10, 13
-    table2_polys = [
+    # Table 3: primitivity of all 7 polynomials and exact midpoints for every row
+    table3_polys = [
         (6,  (1 << 6) | (1 << 1) | 1),
         (8,  (1 << 8) | (1 << 4) | (1 << 3) | (1 << 2) | 1),
         (10, (1 << 10) | (1 << 3) | 1),
@@ -397,63 +583,38 @@ def verify_tables_and_examples() -> None:
         (17, (1 << 17) | (1 << 3) | 1),
         (19, (1 << 19) | (1 << 5) | (1 << 2) | (1 << 1) | 1),
     ]
+    for k, p in table3_polys:
+        assert _is_primitive_poly(k, p)
 
-    def poly_mul(a: int, b: int, mod: int, k: int) -> int:
-        res = 0
-        while b:
-            if b & 1:
-                res ^= a
-            b >>= 1
-            a <<= 1
-            if a & (1 << k):
-                a ^= mod
-        return res
-
-    def poly_pow(base: int, exp: int, mod: int, k: int) -> int:
-        res = 1
-        while exp:
-            if exp & 1:
-                res = poly_mul(res, base, mod, k)
-            base = poly_mul(base, base, mod, k)
-            exp >>= 1
-        return res
-
-    def prime_factors(n: int) -> set[int]:
-        fs = set()
-        d = 2
-        while d * d <= n:
-            while n % d == 0:
-                fs.add(d)
-                n //= d
-            d += 1
-        if n > 1:
-            fs.add(n)
-        return fs
-
-    for k, p in table2_polys:
-        M = (1 << k) - 1
-        assert poly_pow(2, M, p, k) == 1
-        for q in prime_factors(M):
-            assert poly_pow(2, M // q, p, k) != 1
-
+    # Reported Table 3 midpoint decimals: 5 places except the last (Fourier UB, 4 places).
     expected_mid = {
-        6:  (0.04762, 0.09589, 0.19352, 0.06451, 0.15771, 1.2751),
-        8:  (0.00392, 0.04207, 0.12598, 0.03150, 0.08170, 1.0562),
-        10: (0.00489, 0.02249, 0.07828, 0.01566, 0.04232, 0.7950),
-        13: (0.00300, 0.00717, 0.03592, 0.00553, 0.01450, 0.4599),
+        6:  ("0.04762", "0.09589", "0.19352", "0.06451", "0.15771", "1.2751"),
+        8:  ("0.00392", "0.04207", "0.12598", "0.03150", "0.08170", "1.0562"),
+        10: ("0.00489", "0.02249", "0.07828", "0.01566", "0.04232", "0.7950"),
+        13: ("0.00300", "0.00717", "0.03592", "0.00553", "0.01450", "0.4599"),
+        15: ("0.00149", "0.00443", "0.02072", "0.00276", "0.00870", "0.3019"),
+        17: ("0.00084", "0.00223", "0.01174", "0.00138", "0.00350", "0.1918"),
+        19: ("0.00025", "0.00073", "0.00656", "0.00069", "0.00137", "0.1187"),
     }
-    for k, p in table2_polys[:4]:
+    for k, p in table3_polys:
         M = (1 << k) - 1
         r = M // 2
-        dmin, dbar, dmax, _ = contiguous_stats_float(k, p, r)
+        degs = degree_sequence(k, p)
+        dmin, dbar, dmax = contiguous_tv_exact_from_seq(k, degs, r)
         _, pub_closed, dmax_lb = thm3_bounds(k, r)
         _, ub2_closed = thm2_bounds(k, r)
         e_mn, e_bar, e_pub, e_lb, e_mx, e_ub2 = expected_mid[k]
-        assert abs(dmin - e_mn) < 5e-5 and abs(dbar - e_bar) < 5e-5
-        assert abs(pub_closed - e_pub) < 5e-5 and abs(dmax_lb - e_lb) < 5e-5
-        assert abs(dmax - e_mx) < 5e-5 and abs(ub2_closed - e_ub2) < 5e-4
+        _assert_half_ulp_rounded(dmin, e_mn, 5, f"Table3 k={k} D_min")
+        _assert_half_ulp_rounded(dbar, e_bar, 5, f"Table3 k={k} D_bar")
+        _assert_half_ulp_rounded(pub_closed, e_pub, 5, f"Table3 k={k} Parseval")
+        _assert_half_ulp_rounded(dmax_lb, e_lb, 5, f"Table3 k={k} D_max LB")
+        _assert_half_ulp_rounded(dmax, e_mx, 5, f"Table3 k={k} D_max")
+        _assert_half_ulp_rounded(ub2_closed, e_ub2, 4, f"Table3 k={k} Fourier UB")
 
-    print("[PASS] Periodic r=M/3, Table 2, k=6 & k=8 strict counts, k=23 example, and Table 3 polynomials/midpoints verified.")
+    print(
+        "[PASS] Periodic r=M/3, Table 2, k=6 & k=8 strict counts, k=23 example, "
+        "and Table 3 polynomials/midpoints (all 7 rows, half-ulp rounding) verified."
+    )
 
 
 
@@ -610,14 +771,7 @@ def _all_primitive_polys(k: int) -> list[int]:
 
 
 def _degree_sequence_step(k: int, poly: int, step: int = 1) -> list[int]:
-    M = (1 << k) - 1
-    alpha = _poly_pow_mod(2, step, poly, k)
-    degs = [0] * M
-    x = 1
-    for t in range(M):
-        degs[t] = x.bit_length() - 1
-        x = _poly_mul_mod(x, alpha, poly, k)
-    return degs
+    return stratum_sequence(k, poly, step=step)
 
 
 def verify_theorem4_dbar_lb() -> None:
@@ -767,6 +921,162 @@ def verify_proposition1_single_fiber_ivt() -> None:
     )
 
 
+def _assert_thm2_thm3_on_seq(k: int, degs: list[int], r: int) -> None:
+    M = (1 << k) - 1
+    dmin, dbar, dmax, var_top = contiguous_stats_from_seq(k, degs, r)
+    ub2_exact, ub2_closed = thm2_bounds(k, r)
+    pub_exact, pub_closed, dmax_lb = thm3_bounds(k, r)
+    expected_var_top = ((M + 1) / (4 * M * M)) * r * (M - r)
+    assert abs(var_top - expected_var_top) < 1e-9
+    assert dmin <= dbar + 1e-12 <= pub_exact + 1e-12 <= pub_closed + 1e-12 < k / (4 * math.sqrt(r))
+    assert r * dbar <= (k / 8) * (2 ** (k / 2)) + 1e-12
+    assert dmax_lb <= dmax + 1e-12 <= ub2_exact + 1e-12
+    if 2 <= r <= M - 2:
+        assert dmax <= ub2_closed + 1e-12
+
+
+def _assert_thm4_on_pref(k: int, pref: list[list[int]], r: int) -> None:
+    M = (1 << k) - 1
+    rp = min(r, M - r)
+    log_term = (2.0 / math.pi) * math.log(2.0 * rp) + (2.0 / 3.0)
+    xinf_ub = (2.0 ** (k / 2.0 - 1.0)) * log_term
+    dbar_lb = (2.0 ** (k / 2.0) * (M - r)) / (2.0 * M * M * log_term)
+    q = [(1 << j) / M for j in range(k)]
+    tv_sum = 0.0
+    xinf = 0.0
+    for t in range(M):
+        s_abs = 0.0
+        for j in range(k):
+            c = pref[j][t + r] - pref[j][t]
+            diff = abs(c - r * q[j])
+            s_abs += diff
+            if j == k - 1 and diff > xinf:
+                xinf = diff
+        tv_sum += s_abs / (2.0 * r)
+    dbar = tv_sum / M
+    assert xinf <= xinf_ub + 1e-12, f"||X_{{k-1}}||_inf failed at k={k}, r={r}"
+    assert dbar >= dbar_lb - 1e-12, f"Theorem 4 failed at k={k}, r={r}"
+    if k >= 4 and r == M // 2:
+        cor_lb = (2.0 ** (k / 2.0) * (1.0 - 1.0 / (M * M))) / (
+            8.0 * ((2.0 * math.log(2.0) / math.pi) * k + (2.0 / 3.0))
+        )
+        cor_ub = (k / 8.0) * (2.0 ** (k / 2.0))
+        assert cor_lb - 1e-12 <= r * dbar <= cor_ub + 1e-12
+
+
+def _assert_prop1_on_pref(k: int, pref: list[list[int]], r: int) -> int:
+    M = (1 << k) - 1
+    n = 0
+    for j in range(k):
+        c_star = ((r << j) + (M // 2)) // M
+        assert abs(c_star - (r * (1 << j) / M)) < 0.5
+        assert any((pref[j][t + r] - pref[j][t]) == c_star for t in range(M))
+        n += 1
+    return n
+
+
+def verify_section6_thresholds_and_examples() -> None:
+    # k = 4, f(x) = x^4 + x + 1, alpha = x, r = 5 attaining shifts
+    k, poly, r = 4, 0b10011, 5
+    M = 15
+    degs4 = degree_sequence(k, poly)
+    floor = Fraction(cyclic_shift_sum(k, r), r * M)
+    assert floor == Fraction(2, 15)
+    assert _tv_at_offset_exact(k, degs4, r, 3) == Fraction(2, 15)  # delta = alpha^3
+    assert _tv_at_offset_exact(k, degs4, r, 0) == Fraction(2, 5)  # delta = 1
+    dmin4, dmax4 = extremal_contiguous_tv_exact(k, poly, r)
+    assert dmin4 == floor and dmax4 == Fraction(2, 5)
+
+    # Figure 2(a): k = 8 Parseval closed UB vs 1 - r/M, and endpoint D_max
+    k, poly8 = 8, 0b100011101
+    M8 = (1 << k) - 1
+    below8: list[int] = []
+    above8: list[int] = []
+    for rr in range(1, M8):
+        pub_closed = thm3_bounds(k, rr)[1]
+        if pub_closed < 1.0 - rr / M8:
+            below8.append(rr)
+        else:
+            above8.append(rr)
+    assert below8 == list(range(5, 251))
+    assert above8 == list(range(1, 5)) + list(range(251, 255))
+    degs8 = degree_sequence(k, poly8)
+    for rr in (1, 254):
+        _, _, dmax8 = contiguous_tv_exact_from_seq(k, degs8, rr)
+        assert dmax8 == Fraction(M8 - rr, M8)
+
+    # Figure 2(b): k = 19 Fourier closed UB vs 1 - r/M
+    k19, M19 = 19, (1 << 19) - 1
+    below19 = [rr for rr in range(2, M19 - 1) if thm2_bounds(k19, rr)[1] < 1.0 - rr / M19]
+    assert below19[0] == 27666 and below19[-1] == 496621
+    assert len(below19) == 496621 - 27666 + 1
+    assert below19[0] + len(below19) - 1 == below19[-1]
+
+    # Fourier onset: smallest k >= 4 at which the closed-form Theorem 2 UB
+    # drops below 1 - r/M for some 2 <= r <= M-2 is k = 13.
+    onset = None
+    for kk in range(4, 14):
+        MM = (1 << kk) - 1
+        hits = any(thm2_bounds(kk, rr)[1] < 1.0 - rr / MM for rr in range(2, MM - 1))
+        if hits:
+            assert onset is None and kk == 13
+            onset = kk
+        else:
+            assert kk <= 12
+    assert onset == 13
+
+    print(
+        "[PASS] Section 6: k=4 r=5 attaining shifts; k=8 Parseval threshold 5..250 "
+        "and D_max(8,{1,254})=1-r/M; k=19 Fourier threshold [27666,496621]; "
+        "Fourier onset at k=13."
+    )
+
+
+def verify_random_flags_and_primitive_elements() -> None:
+    rng = random.Random(20261223)
+    polys = {
+        4: 0b10011,
+        5: 0b100101,
+        6: 0b1000011,
+        7: 0b10000011,
+        8: 0b100011101,
+    }
+    n_gauss = 0
+    n_bounds = 0
+    n_prop1 = 0
+    for k, poly in polys.items():
+        assert _is_primitive_poly(k, poly)
+        basis_inv = _random_invertible_flag(k, rng)
+        step = _random_primitive_step(k, rng)
+        _verify_gauss_sum_duality(k, poly, basis_inv=basis_inv)
+        n_gauss += 1
+
+        degs = stratum_sequence(k, poly, step=step, basis_inv=basis_inv)
+        M = (1 << k) - 1
+        if k <= 7:
+            rs = list(range(1, M))
+        else:
+            rs = sorted(
+                set(
+                    [1, 2, 3, k, M // 4, M // 3, M // 2, M - k, M - 2, M - 1]
+                    + [rng.randrange(1, M) for _ in range(8)]
+                )
+            )
+        pref = _stratum_prefixes(k, degs)
+        for r in rs:
+            _assert_thm2_thm3_on_seq(k, degs, r)
+            _assert_thm4_on_pref(k, pref, r)
+            n_bounds += 1
+        for r in range(1, M):
+            n_prop1 += _assert_prop1_on_pref(k, pref, r)
+
+    print(
+        f"[PASS] Random complete F_2-flags and primitive elements: Gauss-sum duality "
+        f"({n_gauss} flags, k=4..8); Theorems 2-4 on {n_bounds} contiguous (k,r) pairs; "
+        f"Proposition 1 on {n_prop1} stratum-horizon pairs."
+    )
+
+
 if __name__ == "__main__":
     verify_theorem1_sharpness_and_uniqueness()
     verify_theorem1_inequalities()
@@ -777,4 +1087,6 @@ if __name__ == "__main__":
     verify_theorem4_dbar_lb()
     verify_theorem5_short_equality()
     verify_proposition1_single_fiber_ivt()
+    verify_section6_thresholds_and_examples()
+    verify_random_flags_and_primitive_elements()
     print("\nALL VERIFICATION CHECKS PASSED.")
