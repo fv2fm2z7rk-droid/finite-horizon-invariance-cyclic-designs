@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """
 Standalone verification script (Python 3 standard library only) for:
-  "Finite-Horizon Invariance Loss in Cyclic Combinatorial Designs over Binary Finite Fields"
+  "Discrepancy of Complete Flags for Subsets and Cyclic Arcs in GF(2^k)^*"
   by Joonas Pääkkönen
+
+The polynomial-basis complete F_2-flag in GF(2^k)^* has strata
+F_j = V_{j+1} \\ V_j recovering the degree fibers of binary m-sequences.
+Cyclic arcs are contiguous multiplicative orbit fragments.
 
 Verifies:
   1. Theorem 1(a): Exact two-sided sharpness over arbitrary r-element subsets
