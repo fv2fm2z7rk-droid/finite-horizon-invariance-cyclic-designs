@@ -2,7 +2,7 @@
 
 Verification code for the paper by **Joonas Pääkkönen** (Dalarna University; [ORCID: 0000-0002-0407-597X](https://orcid.org/0000-0002-0407-597X)).
 
-Preprint on Zenodo (Version v3, published 23 December 2026): [10.5281/zenodo.25581571](https://doi.org/10.5281/zenodo.25581571) · all versions: [10.5281/zenodo.25580053](https://doi.org/10.5281/zenodo.25580053)
+Preprint on Zenodo (Version v5, published 23 December 2026): [10.5281/zenodo.25583027](https://doi.org/10.5281/zenodo.25583027) · all versions: [10.5281/zenodo.25580053](https://doi.org/10.5281/zenodo.25580053)
 
 ## Overview
 
@@ -38,7 +38,7 @@ $$D_{\min}(Z) \le \overline{D}(Z) \le \frac{k \cdot 2^{k/2}}{4M}\sqrt{\frac{M - 
 
 giving $`r\,D_{\min}(Z)\le r\,\overline{D}(Z)\le\frac{k}{8}\,2^{k/2}`$ (even for the worst-case subset $`Z=S^{**}`$ whose discrepancy at $`\delta=1`$ is $`1-r/M`$).
 
-- **Exact top-stratum variance and universal minimax impossibility bound on $`D_{\max}(Z)`$:** the top flag stratum $`F_{k-1}`$ (the complement of a cyclic Singer difference set in $`\mathrm{PG}(k-1,2)`$) has constant Fourier spectrum $`|\hat{g}_{k-1}(m)|=2^{k/2-1}`$ for all $`1\le m<M`$, giving the subset-independent exact variance
+- **Exact top-stratum variance and universal minimax impossibility bound on $`D_{\max}(Z)`$:** the top flag stratum $`F_{k-1}`$ (a translate of the complement of a cyclic Singer difference set in $`\mathrm{PG}(k-1,2)`$) has constant Fourier spectrum $`|\hat{g}_{k-1}(m)|=2^{k/2-1}`$ for all $`1\le m<M`$, giving the subset-independent exact variance
 
 $$\frac{1}{M}\sum_{\delta \in F^\times} \bigl(C_{k-1,\delta Z} - r\,q(k-1)\bigr)^2 = \frac{M+1}{4M^2}\,r(M - r)$$
 
@@ -114,9 +114,9 @@ The committed `k19_exact_horizons.csv` is that 73-row table (header plus 73 data
       author = {P{\"a}{\"a}kk{\"o}nen, Joonas},
       title  = {Discrepancy of Complete Flags for Subsets and Cyclic Arcs in {$\mathrm{GF}(2^k)^\times$}},
       year   = {2026},
-      doi    = {10.5281/zenodo.25581571},
-      url    = {https://doi.org/10.5281/zenodo.25581571},
-      note   = {Zenodo preprint, Version v3, 23 December 2026; all versions: 10.5281/zenodo.25580053; arXiv version planned, January 2027}
+      doi    = {10.5281/zenodo.25583027},
+      url    = {https://doi.org/10.5281/zenodo.25583027},
+      note   = {Zenodo preprint, Version v5, 23 December 2026; all versions: 10.5281/zenodo.25580053; arXiv version planned, January 2027}
     }
 
 Companion paper:
