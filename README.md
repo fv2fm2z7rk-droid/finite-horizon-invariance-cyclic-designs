@@ -2,7 +2,7 @@
 
 Verification code for the paper by **Joonas Pääkkönen** (Dalarna University; [ORCID: 0000-0002-0407-597X](https://orcid.org/0000-0002-0407-597X)).
 
-Preprint on Zenodo (Version v1, published 23 December 2026): [10.5281/zenodo.25580054](https://doi.org/10.5281/zenodo.25580054) · all versions: [10.5281/zenodo.25580053](https://doi.org/10.5281/zenodo.25580053)
+Preprint on Zenodo (Version v2, published 23 December 2026): [10.5281/zenodo.25580631](https://doi.org/10.5281/zenodo.25580631) · all versions: [10.5281/zenodo.25580053](https://doi.org/10.5281/zenodo.25580053)
 
 ## Overview
 
@@ -107,9 +107,9 @@ All arithmetic is exact (`fractions.Fraction`) except where Gauss sums or floati
       author = {P{\"a}{\"a}kk{\"o}nen, Joonas},
       title  = {Discrepancy of Complete Flags for Subsets and Cyclic Arcs in {$\mathrm{GF}(2^k)^\times$}},
       year   = {2026},
-      doi    = {10.5281/zenodo.25580054},
-      url    = {https://doi.org/10.5281/zenodo.25580054},
-      note   = {Zenodo preprint, Version v1, 23 December 2026; all versions: 10.5281/zenodo.25580053; arXiv version planned, January 2027}
+      doi    = {10.5281/zenodo.25580631},
+      url    = {https://doi.org/10.5281/zenodo.25580631},
+      note   = {Zenodo preprint, Version v2, 23 December 2026; all versions: 10.5281/zenodo.25580053; arXiv version planned, January 2027}
     }
 
 Companion paper:
