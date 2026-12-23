@@ -6,7 +6,7 @@ Verification code for the paper by **Joonas Pääkkönen** (Dalarna University; 
 
 Let $`F=\mathrm{GF}(2^k)`$ and write $`F^\times`$ for the multiplicative group of order $`M=2^k-1`$. A complete $`\mathbb{F}_2`$-flag is a chain of $`\mathbb{F}_2`$-subspaces $`\{0\}\subset V_1\subset\cdots\subset V_k=F`$ with $`\dim V_j=j`$. The associated strata $`F_j=V_{j+1}\setminus V_j`$ ($`j=0,\ldots,k-1`$) partition $`F^\times`$, with $`|F_j|=2^j`$. The polynomial-basis flag $`V_j=\mathrm{span}\{1,x,\ldots,x^{j-1}\}`$ recovers the classical degree fibers of binary $`m`$-sequences.
 
-The paper studies the total-variation discrepancy between the empirical stratum occupancy of an $`r`$-element set $`Z\subseteq F^\times`$ and the Haar weights $`q(j)=2^j/M`$, both for arbitrary subsets and for cyclic arcs (contiguous multiplicative orbit fragments $`\{\alpha^s:0\le s<r\}`$). Over the full group the occupancy is exact; for $`r<M`$ the discrepancy is quantified by Theorems 1–5, Proposition 1, and Corollary 1.
+The paper studies the total-variation discrepancy between the empirical stratum occupancy of an $`r`$-element set $`Z\subseteq F^\times`$ and the Haar weights $`q(j)=2^j/M`$, both for arbitrary subsets and for cyclic arcs (contiguous multiplicative orbit fragments $`\{\alpha^s:0\le s<r\}`$). Over the full group the occupancy is exact; for $`r<M`$ the discrepancy is quantified by Theorems 1–6, Proposition 1, and Corollary 1.
 
 ### Theorem 1: sharp finite-horizon bounds for arbitrary subsets
 
@@ -14,7 +14,7 @@ For any subset $`S\subseteq F^\times`$ of $`r`$ distinct points, with $`w`$ and 
 
 $$\frac{2^{k-1}-1}{rM} \le \frac{(2^w-1)(2^{k-w}-1)}{rM} \le \frac{S(r)}{rM} \le \mathrm{TV}(p_S, q) \le 1 - \frac{r}{M}.$$
 
-Both outer bounds are attained: the minimum over $`r`$-subsets is exactly $`S(r)/(rM)`$, and the maximum $`1-r/M`$ is attained uniquely by a union of flag strata $`F_j=V_{j+1}\setminus V_j`$. Equality in the chain is characterised by the cyclic run structure, and there is a dimension-free floor
+Both $`S(r)/(rM)`$ and $`1-r/M`$ are attained: the minimum over $`r`$-subsets is exactly $`S(r)/(rM)`$, and the maximum $`1-r/M`$ is attained uniquely by a union of flag strata $`F_j=V_{j+1}\setminus V_j`$. Equality in the chain is characterised by the cyclic run structure, and there is a dimension-free floor
 
 $$\mathrm{TV}(p_S, q) \ge \frac{1}{3r}.$$
 
@@ -66,6 +66,14 @@ $$\frac{2^{k/2}(1 - M^{-2})}{8\left(\frac{2\ln 2}{\pi}k + \frac{2}{3}\right)} \l
 
 - **Theorem 5 (Universal equality on short and near-full horizons):** For any primitive polynomial $`f(x)\in\mathbb{F}_2[x]`$ of degree $`k\ge 2`$ with $`\alpha=x`$ in the polynomial basis $`\{1,x,\ldots,x^{k-1}\}`$, exact equality $`D_{\min}(k,r)=S(r)/(rM)`$ holds for every horizon with $`1\le r\le k`$ or $`M-k\le r<M`$. This hypothesis on $`\alpha=x`$ is sharp: for $`k=6`$, $`f(x)=x^6+x+1`$, and $`\alpha=x^{17}`$ (or $`x^{46}`$), $`D_{\min}(6,6)=1/7>5/42=S(6)/(6\cdot 63)`$.
 - **Proposition 1 (Single-stratum discrete IVT obstruction):** For every $`k\ge 2`$, every $`1\le r<M`$, every primitive $`\alpha\in F^\times`$, and every individual flag stratum $`F_j`$ ($`j\in\{0,\ldots,k-1\}`$), there exists $`\delta\in F^\times`$ such that $`C_{j,\delta,r}=C_j^*`$ (equivalently $`|C_{j,\delta,r}-rq(j)|<1/2`$). Consequently, no single-stratum moment or Paley–Zygmund argument can push $`D_{\min}(k,r)`$ above $`S(r)/(rM)`$.
+
+### Theorem 6: matching minimax upper bound via partial coloring
+
+Applying the Lovett–Meka (2015) partial-coloring theorem iteratively over the flag strata and all multiplicative shifts, for every $`k\ge 2`$, every complete $`\mathbb{F}_2`$-flag, and every horizon $`1\le r<M`$ there exists an $`r`$-element subset $`Z\subseteq F^\times`$ satisfying
+
+$$D_{\max}(Z) = \max_{\delta\in F^\times}\mathrm{TV}(p_{\delta Z}, q) \le \frac{C\sqrt{M}}{2r}$$
+
+for an absolute constant $`C>0`$. In particular, for every fixed $`0<\varepsilon<1/2`$ and every interior horizon $`\varepsilon M\le r\le(1-\varepsilon)M`$, $`D_{\max}(Z)=\Theta_\varepsilon(M^{-1/2})`$, matching the universal minimax lower bound of Theorem 3(b) up to a constant depending only on $`\varepsilon`$. Theorem 6 is proved via iterated partial coloring (admitting a randomized polynomial-time construction in $`M`$), so it is not covered by `verify_bounds.py`.
 
 ## Requirements
 
