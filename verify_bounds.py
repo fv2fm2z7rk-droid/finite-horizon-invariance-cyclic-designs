@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """
 Standalone verification script (Python 3 standard library only) for:
-  "Discrepancy of Complete Flags for Subsets and Cyclic Arcs in GF(2^k)^*"
+  "Discrepancy of Complete Flags for Subsets and Cyclic Arcs in GF(q^k)^x:
+   Projective Collapse, Zero-Discrepancy Horizons, and Hamilton Apportionment"
   by Joonas Pääkkönen
+
+This script checks the binary specialization q = 2 of the unified manuscript;
+all result numbers below refer to the unified manuscript (Theorems 1-6,
+Lemmas 1-5, Propositions 1-2, Corollary 1, Tables 1-4, Figures 1-3).
 
 The script numerically verifies the polynomial-basis complete F_2-flag
 in GF(2^k)^*, where the strata F_j = V_{j+1} \\ V_j coincide with the
@@ -10,13 +15,13 @@ degree fibers of binary m-sequences. Cyclic arcs are contiguous
 multiplicative orbit fragments.
 
 Verifies:
-  1. Theorem 1(a): Exact two-sided sharpness over arbitrary r-element subsets
+  1. Theorem 1(b), (e) at q = 2: Exact two-sided sharpness over arbitrary r-element subsets
      min_{|S|=r} TV(p_S, q) = S(r)/(rM) and max_{|S|=r} TV(p_S, q) = 1 - r/M
      (including uniqueness of the maximizing fiber union S** = union_{b_j=1} F_j)
      for k = 2..6 and all 1 <= r < 2^k - 1.
-  2. Theorem 1(b)-(c): Full lower-bound chain, equality characterizations
+  2. Proposition 1: Full binary lower-bound chain, equality characterizations
      (c = 1 and w in {1, k-1}), and rounding ceiling S(r)/M < k/4 for k = 2..12.
-  3. Theorem 1 Step 2: Cyclic run-merging identity
+  3. Proposition 1 (proof): Cyclic run-merging identity
      S(W) - S(W') = (2^{m1}-1)(2^{l2}-1)(2^{l1}*val(D) - R(D)) for k = 4..10.
   4. Theorem 2 & Corollary 1:
      - Direct verification of the Gauss-sum duality identity for flag strata
@@ -34,9 +39,9 @@ Verifies:
      - Parseval upper bound on D_min(Z) and D_bar(Z), and universal minimax
        lower bound on D_max(Z), verified for contiguous and non-contiguous Z,
        including odd k and random flags / primitive generators.
-  6. Table 2 (k = 4), Table 3 (primitivity of all 7 defining polynomials for
+  6. The k = 4 example of Section 7.2 and Figure 1, Table 4 (primitivity of all 7 defining polynomials for
      k = 6..19; exact midpoint D_min, D_bar, D_max and analytic bounds for ALL
-     7 rows k = 6, 8, 10, 13, 15, 17, 19, at half-ulp rounding), and Section 6/7
+     7 rows k = 6, 8, 10, 13, 15, 17, 19, at half-ulp rounding), and Section 7.2
      examples (periodic r = M/3; k = 4, r = 5 attaining shifts; k = 6, r = 10
      with minimax floor 0.1462; k = 8 Parseval threshold 5..250 and strict count
      156/254; k = 8 D_max(8,1)=D_max(8,254)=1-r/M; k = 19 Fourier threshold
@@ -54,7 +59,7 @@ Verifies:
        primitive polynomials of degree k = 2..7 (35 polynomials total), plus the
        sharpness check at k = 6, f(x) = x^6 + x + 1, alpha = x^{17} and x^{46}
        showing D_min(6, 6) = 1/7 > 5/42 = S(6)/(6*63).
-  9. Proposition 1 (Single-stratum discrete IVT obstruction):
+  9. Proposition 2 (Single-stratum discrete IVT obstruction):
      - Every individual stratum j in {0, ..., k-1} hits its nearest-integer count
        C_j* at some shift delta in F* for all 1 <= r < M, k = 2..7 (polynomial
        basis) and for seeded random complete F_2-flags and primitive elements
@@ -421,7 +426,7 @@ def verify_theorem1_sharpness_and_uniqueness() -> None:
             assert mx == Fraction(M - r, M)
             expected_max_vec = [(1 << j) if ((r >> j) & 1) else 0 for j in range(k)]
             assert max_vecs == [expected_max_vec], f"Non-unique maximizer at k={k}, r={r}"
-    print("[PASS] Theorem 1(a): Exact min = S(r)/(rM) and unique max = 1 - r/M verified for k=2..6 (all r).")
+    print("[PASS] Theorem 1(b), (e) at q = 2: Exact min = S(r)/(rM) and unique max = 1 - r/M verified for k=2..6 (all r).")
 
 
 def verify_theorem1_inequalities() -> None:
@@ -437,7 +442,7 @@ def verify_theorem1_inequalities() -> None:
             assert (s_val == hw) == (c == 1)
             assert (s_val == univ) == (w in (1, k - 1))
             assert Fraction(s_val, M) < Fraction(k, 4)
-    print("[PASS] Theorem 1(b)-(c): Inequality chain, equality conditions, and S(r)/M < k/4 verified for k=2..12.")
+    print("[PASS] Proposition 1: Inequality chain, equality conditions, and S(r)/M < k/4 verified for k=2..12.")
 
 
 def verify_merge_identity() -> None:
@@ -471,7 +476,7 @@ def verify_merge_identity() -> None:
             expected = ((1 << m1) - 1) * ((1 << l2) - 1) * ((1 << l1) * val_D - R_D)
             assert s_W - s_Wp == expected and expected > 0
             checked += 1
-    print(f"[PASS] Theorem 1 Step 2: Run-merging identity verified across {checked} words (k=4..10).")
+    print(f"[PASS] Proposition 1 (proof): Run-merging identity verified across {checked} words (k=4..10).")
 
 
 def verify_theorems2_and_3() -> None:
@@ -533,7 +538,7 @@ def verify_tables_and_examples() -> None:
         M = (1 << k) - 1
         assert cyclic_shift_sum(k, M // 3) == (k * M) // 6
 
-    # Table 2: k = 4, f(x) = x^4 + x + 1
+    # k = 4 example (Section 7.2, Figure 1): f(x) = x^4 + x + 1
     poly4 = 0b10011
     for r in range(1, 15):
         dmin, _ = extremal_contiguous_tv_exact(4, poly4, r)
@@ -573,7 +578,7 @@ def verify_tables_and_examples() -> None:
     M23 = (1 << 23) - 1
     assert Fraction(cyclic_shift_sum(23, 10), 10 * M23) == Fraction(3670014, 41943035)
 
-    # Table 3: primitivity of all 7 polynomials and exact midpoints for every row
+    # Table 4: primitivity of all 7 polynomials and exact midpoints for every row
     table3_polys = [
         (6,  (1 << 6) | (1 << 1) | 1),
         (8,  (1 << 8) | (1 << 4) | (1 << 3) | (1 << 2) | 1),
@@ -586,7 +591,7 @@ def verify_tables_and_examples() -> None:
     for k, p in table3_polys:
         assert _is_primitive_poly(k, p)
 
-    # Reported Table 3 midpoint decimals: 5 places except the last (Fourier UB, 4 places).
+    # Reported Table 4 midpoint decimals: 5 places except the last (Fourier UB, 4 places).
     expected_mid = {
         6:  ("0.04762", "0.09589", "0.19352", "0.06451", "0.15771", "1.2751"),
         8:  ("0.00392", "0.04207", "0.12598", "0.03150", "0.08170", "1.0562"),
@@ -604,16 +609,16 @@ def verify_tables_and_examples() -> None:
         _, pub_closed, dmax_lb = thm3_bounds(k, r)
         _, ub2_closed = thm2_bounds(k, r)
         e_mn, e_bar, e_pub, e_lb, e_mx, e_ub2 = expected_mid[k]
-        _assert_half_ulp_rounded(dmin, e_mn, 5, f"Table3 k={k} D_min")
-        _assert_half_ulp_rounded(dbar, e_bar, 5, f"Table3 k={k} D_bar")
-        _assert_half_ulp_rounded(pub_closed, e_pub, 5, f"Table3 k={k} Parseval")
-        _assert_half_ulp_rounded(dmax_lb, e_lb, 5, f"Table3 k={k} D_max LB")
-        _assert_half_ulp_rounded(dmax, e_mx, 5, f"Table3 k={k} D_max")
-        _assert_half_ulp_rounded(ub2_closed, e_ub2, 4, f"Table3 k={k} Fourier UB")
+        _assert_half_ulp_rounded(dmin, e_mn, 5, f"Table4 k={k} D_min")
+        _assert_half_ulp_rounded(dbar, e_bar, 5, f"Table4 k={k} D_bar")
+        _assert_half_ulp_rounded(pub_closed, e_pub, 5, f"Table4 k={k} Parseval")
+        _assert_half_ulp_rounded(dmax_lb, e_lb, 5, f"Table4 k={k} D_max LB")
+        _assert_half_ulp_rounded(dmax, e_mx, 5, f"Table4 k={k} D_max")
+        _assert_half_ulp_rounded(ub2_closed, e_ub2, 4, f"Table4 k={k} Fourier UB")
 
     print(
-        "[PASS] Periodic r=M/3, Table 2, k=6 & k=8 strict counts, k=23 example, "
-        "and Table 3 polynomials/midpoints (all 7 rows, half-ulp rounding) verified."
+        "[PASS] Periodic r=M/3, k=4 example (Section 7.2, Figure 1), k=6 & k=8 strict counts, k=23 example, "
+        "and Table 4 polynomials/midpoints (all 7 rows, half-ulp rounding) verified."
     )
 
 
@@ -698,7 +703,7 @@ def verify_theorem3_arbitrary_subsets() -> None:
                 assert dmax >= dmax_lb - 1e-12
                 tested_subsets += 1
 
-    # Section 6 (k=19 midpoint ratio) and Section 7 (k=6 r=10 and k=23 r=10 minimax floors)
+    # Section 7.2 (k=19 midpoint ratio) and Section 8.1 (k=6 r=10 and k=23 r=10 minimax floors)
     M19 = (1 << 19) - 1
     r19 = M19 // 2
     s19 = cyclic_shift_sum(19, r19) / (r19 * M19)
@@ -915,7 +920,7 @@ def verify_proposition1_single_fiber_ivt() -> None:
                 assert any((pref[j][t + r] - pref[j][t]) == c_star for t in range(M))
                 total_checks += 1
     print(
-        f"[PASS] Proposition 1 (Single-stratum discrete IVT obstruction): "
+        f"[PASS] Proposition 2 (Single-stratum discrete IVT obstruction): "
         f"Verified C_{{j,delta,r}} = C_j* attained for every stratum and every 1 <= r < M "
         f"across k=2..7 ({total_checks} stratum-horizon pairs)."
     )
@@ -987,7 +992,7 @@ def verify_section6_thresholds_and_examples() -> None:
     dmin4, dmax4 = extremal_contiguous_tv_exact(k, poly, r)
     assert dmin4 == floor and dmax4 == Fraction(2, 5)
 
-    # Figure 2(a): k = 8 Parseval closed UB vs 1 - r/M, and endpoint D_max
+    # Figure 3(a): k = 8 Parseval closed UB vs 1 - r/M, and endpoint D_max
     k, poly8 = 8, 0b100011101
     M8 = (1 << k) - 1
     below8: list[int] = []
@@ -1005,7 +1010,7 @@ def verify_section6_thresholds_and_examples() -> None:
         _, _, dmax8 = contiguous_tv_exact_from_seq(k, degs8, rr)
         assert dmax8 == Fraction(M8 - rr, M8)
 
-    # Figure 2(b): k = 19 Fourier closed UB vs 1 - r/M
+    # Figure 3(b): k = 19 Fourier closed UB vs 1 - r/M
     k19, M19 = 19, (1 << 19) - 1
     below19 = [rr for rr in range(2, M19 - 1) if thm2_bounds(k19, rr)[1] < 1.0 - rr / M19]
     assert below19[0] == 27666 and below19[-1] == 496621
@@ -1026,7 +1031,7 @@ def verify_section6_thresholds_and_examples() -> None:
     assert onset == 13
 
     print(
-        "[PASS] Section 6: k=4 r=5 attaining shifts; k=8 Parseval threshold 5..250 "
+        "[PASS] Section 7.2: k=4 r=5 attaining shifts; k=8 Parseval threshold 5..250 "
         "and D_max(8,{1,254})=1-r/M; k=19 Fourier threshold [27666,496621]; "
         "Fourier onset at k=13."
     )
@@ -1073,7 +1078,7 @@ def verify_random_flags_and_primitive_elements() -> None:
     print(
         f"[PASS] Random complete F_2-flags and primitive elements: Gauss-sum duality "
         f"({n_gauss} flags, k=4..8); Theorems 2-4 on {n_bounds} contiguous (k,r) pairs; "
-        f"Proposition 1 on {n_prop1} stratum-horizon pairs."
+        f"Proposition 2 on {n_prop1} stratum-horizon pairs."
     )
 
 

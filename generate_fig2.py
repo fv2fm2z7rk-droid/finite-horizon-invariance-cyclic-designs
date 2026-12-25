@@ -242,12 +242,12 @@ def make_figure(path, data8, data19):
                         ls="--", lw=1.3, label=r"Subset max $1 - r/M$ (Thm. 1)")
     h_pub, = ax_a.plot(dense, [float(x["parseval_ub"]) for x in b], color=COL_PARSEVAL_UB,
                        ls="--", lw=1.35, label=r"Parseval UB on $D_{\min},\,\overline{D}$ (Thm. 3)")
-    h_max, = ax_a.plot(rs, dmax, color=COL_MAX, lw=1.45, label=r"Exact $D_{\max}(8,r)$")
+    h_max, = ax_a.plot(rs, dmax, color=COL_MAX, lw=1.45, label=r"Exact $D_{\max}(2,8,r)$")
     h_plb, = ax_a.plot(dense, [float(x["parseval_lb"]) for x in b], color=COL_PARSEVAL_LB,
                        ls=":", lw=1.25, label=r"Parseval LB on $D_{\max}$ (Thm. 3)")
-    h_min, = ax_a.plot(rs, dmin, color=COL_MIN, lw=1.45, label=r"Exact $D_{\min}(8,r)$")
+    h_min, = ax_a.plot(rs, dmin, color=COL_MIN, lw=1.45, label=r"Exact $D_{\min}(2,8,r)$")
     h_smin, = ax_a.plot(dense, [float(x["S_r_over_rM"]) for x in b], color=COL_SUBSET_MIN,
-                        lw=1.1, label=r"Subset min $S(r)/(rM)$ (Thm. 1)")
+                        lw=1.1, label=r"Subset min $S_2(r)/(rM)$ (Thm. 1)")
     h_univ, = ax_a.plot(dense, [float(x["univ_floor"]) for x in b], color=COL_UNIV,
                         ls=":", lw=1.15, label=r"Universal LB $(2^{k-1}-1)/(rM)$")
     band_a = ax_a.collections[-1]
@@ -284,10 +284,10 @@ def make_figure(path, data8, data19):
                        ls="-.", lw=1.6, label=r"Fourier UB on $D_{\max}$ (Thm. 2)")
     h_pub, = ax_b.plot(dense, [float(x["parseval_ub"]) for x in b], color=COL_PARSEVAL_UB,
                        ls="--", lw=1.45, label=r"Parseval UB on $D_{\min},\,\overline{D}$ (Thm. 3)")
-    h_max, = ax_b.plot(rs, dmax, color=COL_MAX, lw=1.5, label=r"Exact $D_{\max}(19,r)$")
+    h_max, = ax_b.plot(rs, dmax, color=COL_MAX, lw=1.5, label=r"Exact $D_{\max}(2,19,r)$")
     h_plb, = ax_b.plot(dense, [float(x["parseval_lb"]) for x in b], color=COL_PARSEVAL_LB,
                        ls=":", lw=1.35, label=r"Parseval LB on $D_{\max}$ (Thm. 3)")
-    h_min, = ax_b.plot(rs, dmin, color=COL_MIN, lw=1.5, label=r"Exact $D_{\min}(19,r)$")
+    h_min, = ax_b.plot(rs, dmin, color=COL_MIN, lw=1.5, label=r"Exact $D_{\min}(2,19,r)$")
     for xr in (27666, 496621):
         ax_b.axvline(xr, color=COL_FOURIER, ls=":", lw=0.9, alpha=0.5)
     ax_b.set_xlim(0, M)
@@ -318,7 +318,7 @@ def make_figure(path, data8, data19):
         ax.grid(True, which="major", ls=":", lw=0.6, color="#b0b0b0", alpha=0.65)
         ax.tick_params(axis="both", which="major", labelsize=9.0)
         ax.set_xlabel(r"Horizon length $r$", fontsize=10.2)
-        ax.set_ylabel(r"Total variation $\mathrm{TV}(p,q)$", fontsize=10.2)
+        ax.set_ylabel(r"Total variation $\mathrm{TV}(p, q_{\mathrm{law}})$", fontsize=10.2)
 
     xc = (51.2 + 497.6) / 2 / W  # titles are centred over the axes
     fig.text(xc, 1 - 15.85 / H, r"(a) $k = 8$ ($M = 255$, $f(x) = x^8 + x^4 + x^3 + x^2 + 1$): all $254$ proper horizons",
