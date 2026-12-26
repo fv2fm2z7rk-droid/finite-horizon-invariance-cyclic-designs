@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Reproduce Figure 2 (tv_bounds_vs_r.pdf) and export the exact k = 19 horizons.
+"""Reproduce Figure 3 (tv_bounds_vs_r.pdf) and export the exact k = 19 horizons.
 
 For the complete-flag discrepancy manuscript
 "Discrepancy of Complete Flags for Subsets and Cyclic Arcs in GF(2^k)^*".
 
-Figure 2 plots the total variation discrepancy TV(p, q) of contiguous cyclic
+Figure 3 plots the total variation discrepancy TV(p, q) of contiguous cyclic
 arcs against the horizon length r (logarithmic vertical axis):
 
   (a) k = 8  (M = 255,     f(x) = x^8 + x^4 + x^3 + x^2 + 1, alpha = x mod f):
@@ -42,7 +42,7 @@ Analytic comparison curves (as drawn in the figure):
                r' = min(r, M - r)  (for r' = 1: k 2^(k/2)/(4 r)) (Theorem 2)
 
 Outputs (written next to this script):
-  tv_bounds_vs_r.pdf        Figure 2
+  tv_bounds_vs_r.pdf        Figure 3
   k19_exact_horizons.csv    the 73 exact k = 19 horizons with columns
       r,D_min,D_bar,D_max,S_r_over_rM,univ_floor,parseval_ub,parseval_lb,fourier_ub,subset_max
 
@@ -134,7 +134,7 @@ def scan_horizons(k, horizons):
 
 
 def k19_grid():
-    """The 73 sampled horizons of Figure 2(b)."""
+    """The 73 sampled horizons of Figure 3(b)."""
     M = (1 << 19) - 1
     middle = [int(v) for v in np.round(np.linspace(25000, M - 25000, 41))]
     right = [M - r for r in reversed(K19_LEFT_TAIL)]
